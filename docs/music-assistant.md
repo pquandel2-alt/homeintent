@@ -101,6 +101,10 @@ erfolgt ist.
 
 Ein angemeldeter Benutzer kann einen eindeutigen aktuellen Bibliothekstreffer
 lokal benennen, zum Beispiel: „Merke dir Radio Bob als meinen Rocksender.“
+Der Medientyp darf dabei auch im persönlichen Namen stehen, etwa: „Merke dir
+‚Hitradio antenne 1 - 90er‘ als meinen 90er Sender.“ Der Bibliotheksname wird
+weiterhin vollständig und exakt gesucht; der Typ wird nicht aus dem Namen
+geraten.
 HomeIntent zeigt kanonischen Namen und Medientyp zunächst als Vorschau und
 speichert erst nach einem ausdrücklichen „Ja“. Gespeichert werden Besitzer,
 `config_entry_id`, Medientyp, kanonischer Name und die von MA gelieferte sichere

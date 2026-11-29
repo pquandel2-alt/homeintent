@@ -116,9 +116,21 @@ def test_parser_composes_media_type_and_name(text, media_type, name, library_onl
 
 
 def test_media_alias_parser_does_not_claim_named_procedures():
-    from homeintent.music_aliases import parse_media_alias_request
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
 
     assert parse_media_alias_request("Speichere diesen Plan als Abendrunde") is None
+    assert parse_media_alias_request(
+        'Merke dir "Hitradio antenne 1 - 90er" als meinen 90er Sender'
+    ) == MediaAliasRequest(
+        "create",
+        "90er Sender",
+        "Hitradio antenne 1 - 90er",
+        "radio",
+        None,
+    )
+    assert parse_media_alias_request(
+        "Merke dir Radio Bob als mein Urlaub Album"
+    ) is None
 
 
 @pytest.mark.parametrize(
@@ -624,6 +636,35 @@ def test_confirmed_personal_media_alias_is_revalidated_before_playback(
         ("music_assistant", "play_media"),
     ]
     assert played.calls[-1][2]["media_id"] == "library://radio/42"
+
+
+def test_media_alias_accepts_type_in_spoken_alias_and_plays_it(monkeypatch, tmp_path):
+    """Regression for #40: the MA title itself need not start with its type."""
+    from _testhaus import HouseConversation
+
+    house = HouseConversation(monkeypatch, entities=[_player()])
+    house.entity.hass.config.path = lambda *parts: str(tmp_path.joinpath(*parts))
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[
+            {
+                "name": "Hitradio antenne 1 - 90er",
+                "uri": "library://radio/90er",
+            }
+        ]
+    )
+
+    preview = house.say(
+        'Merke dir "Hitradio antenne 1 - 90er" als meinen 90er Sender'
+    )
+    assert "Soll ich" in preview.speech
+    assert house.say("Ja").speech.startswith("Gespeichert")
+
+    played = house.say("Spiele meinen 90er Sender im Wohnzimmer")
+
+    assert played.calls[-1][:2] == ("music_assistant", "play_media")
+    assert played.calls[-1][2]["media_id"] == "library://radio/90er"
 
 
 def test_media_alias_no_confirmation_no_write(monkeypatch, tmp_path):

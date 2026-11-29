@@ -114,6 +114,17 @@ def _surface_words(text: str) -> tuple[str, ...]:
     return tuple(word.strip(" \"'„“") for word in cleaned.split() if word.strip(" \"'„“"))
 
 
+def _media_type_in(words: Sequence[str]) -> str | None:
+    """Return one explicitly named media type, never an arbitrary first match."""
+    canonical = {normalize_for_compare(word) for word in words}
+    matches = tuple(
+        media_type
+        for media_type, markers in _TYPE_PREFIXES.items()
+        if canonical & markers
+    )
+    return matches[0] if len(matches) == 1 else None
+
+
 def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
     """Recognize only explicit create/delete language; never fuzzy teaching."""
     words = _surface_words(text)
@@ -161,10 +172,18 @@ def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
     if not (2 <= len(alias) <= 80) or normalize_for_compare(item) == normalize_for_compare(alias):
         return None
     item_head = normalize_for_compare(item_words[0]) if item_words else ""
-    media_type = next(
+    item_type = next(
         (candidate for candidate, prefixes in _TYPE_PREFIXES.items() if item_head in prefixes),
         None,
     )
+    alias_type = _media_type_in(alias_words)
+    if item_type is not None and alias_type is not None and item_type != alias_type:
+        return None
+    # Natural German often puts the type in the personal name rather than in
+    # the canonical library title: ``Hitradio ... als meinen 90er Sender``.
+    # The explicit type noun still keeps this parser out of generic "save X"
+    # procedures, while the exact MA lookup below remains unchanged.
+    media_type = item_type or alias_type
     if media_type is None:
         return None
     return MediaAliasRequest("create", alias, item, media_type, instance_hint)
@@ -277,12 +296,27 @@ class MediaAliasStore:
         raw = await self._hass.async_add_executor_job(self._read, self._path)
         return tuple(self._decode(item) for item in raw)
 
-    async def async_find_owned(self, alias: str, owner_user_id: str) -> MediaAlias | None:
-        wanted = normalize_for_compare(alias)
+    async def async_find_owned(
+        self,
+        alias: str,
+        owner_user_id: str,
+        *,
+        media_type: str | None = None,
+    ) -> MediaAlias | None:
+        wanted = {normalize_for_compare(alias)}
+        # The play parser deliberately removes a separate type marker from the
+        # free-text source (``mein 90er Sender`` -> source ``90er``, type
+        # ``radio``).  Recompose only closed type suffixes here so the locally
+        # persisted alias still has to match the complete spoken name exactly.
+        if media_type in _TYPE_PREFIXES:
+            wanted.update(
+                f"{normalize_for_compare(alias)} {marker}"
+                for marker in _TYPE_PREFIXES[media_type]
+            )
         matches = [
             item for item in await self.async_list()
             if item.owner_user_id == owner_user_id
-            and normalize_for_compare(item.alias) == wanted
+            and normalize_for_compare(item.alias) in wanted
         ]
         if len(matches) > 1:
             raise ValueError("Der Medienalias ist im lokalen Speicher nicht eindeutig")
@@ -393,7 +427,11 @@ async def async_resolve_media_alias(
     if request.op != "play" or not request.source_words or owner_user_id is None:
         return None
     spoken_alias = " ".join(request.source_words)
-    alias = await MediaAliasStore(hass).async_find_owned(spoken_alias, owner_user_id)
+    alias = await MediaAliasStore(hass).async_find_owned(
+        spoken_alias,
+        owner_user_id,
+        media_type=request.media_type,
+    )
     if alias is None:
         return None
     target = resolve_media_player(
