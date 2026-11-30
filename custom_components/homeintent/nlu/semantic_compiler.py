@@ -450,6 +450,13 @@ def _compile_measurement_query(
             )
             if relative_floor is None:
                 return None
+            words = _TOKEN_RE.findall(text.casefold())
+            if any(
+                (left == relative_floor and right in {"und", "oder"})
+                or (right == relative_floor and left in {"und", "oder"})
+                for left, right in zip(words, words[1:])
+            ):
+                return None
             resolved_floor = resolve_semantic_location(relative_floor, entities, world_model)
             if resolved_floor is None or resolved_floor[2] is None:
                 return None

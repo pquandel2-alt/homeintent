@@ -153,6 +153,8 @@ def test_room_temperature_respects_an_additional_relative_floor(engine):
     for text in (
         "Wie warm ist es unten im Schlafzimmer?",
         "Wie warm ist es oben und unten im Schlafzimmer?",
+        "Wie warm ist es oben und im Schlafzimmer?",
+        "Wie warm ist es oben oder im Schlafzimmer?",
     ):
         assert engine.match(text, entities) is None
 
