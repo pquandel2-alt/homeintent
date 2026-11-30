@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+import pytest
+
 from _testhaus import house_entities
 from homeintent.entities import EntitySnapshot
 from homeintent.nlu.language_frontend import analyse_language
@@ -9,6 +11,7 @@ from homeintent.nlu.semantic_interpreter import SemanticInterpreter
 from homeintent.nlu.understanding import EvidenceKind, EvidencePolarity
 from homeintent.nlu.semantic_graph import SemanticNodeKind
 from homeintent.nlu.evidence import EVIDENCE_WEIGHTS, explain_candidate
+from homeintent.world_model import build_world_model
 
 
 ENTITIES = [
@@ -187,22 +190,27 @@ def test_measurement_query_compiles_from_property_and_location_in_free_order():
     assert any(candidate.complete for candidate in result.candidates)
 
 
-def test_named_battery_measurement_respects_the_spoken_floor():
+@pytest.mark.parametrize("indexed", [False, True], ids=["snapshot", "registry-index"])
+def test_named_battery_measurement_respects_the_spoken_floor(indexed):
     entities = house_entities()
     target = next(entity for entity in entities if entity.entity_id == "sensor.batterie_rauchmelder_oben")
     elsewhere = replace(target, entity_id="sensor.batterie_rauchmelder_unten", floor_id="erdgeschoss")
     question = "Wie ist der Batteriestand vom Rauchmelder oben?"
 
-    result = SemanticQueryCompiler.compile(question, [*entities, elsewhere])
+    def compile_query(snapshots):
+        world = build_world_model(snapshots, []) if indexed else None
+        return SemanticQueryCompiler.compile(question, snapshots, world)
+
+    result = compile_query([*entities, elsewhere])
     assert result is not None
     assert result.frame.intent == "HassGetState"
     assert result.resolved_entities == [target]
 
     wrong_floor = [entity for entity in entities if entity != target] + [elsewhere]
-    assert SemanticQueryCompiler.compile(question, wrong_floor) is None
+    assert compile_query(wrong_floor) is None
 
     duplicate = replace(target, entity_id="sensor.batterie_rauchmelder_oben_zwei")
-    assert SemanticQueryCompiler.compile(question, [duplicate, *entities]) is None
+    assert compile_query([duplicate, *entities]) is None
 
 
 def test_verb_state_query_is_a_grounded_read_only_semantic_result():
