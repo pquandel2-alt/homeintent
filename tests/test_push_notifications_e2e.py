@@ -348,6 +348,20 @@ def test_delayed_teile_mit_waits_for_confirmation_and_trigger(monkeypatch, tmp_p
     assert harness.automations() == []
 
 
+def test_declined_delayed_teile_mit_cannot_be_confirmed_later(monkeypatch, tmp_path):
+    harness = one_phone(monkeypatch, tmp_path)
+    preview = harness.say("Teil mir in 10 Sekunden mit, dass das Essen fertig ist.")
+    assert "Soll ich" in preview
+
+    harness.say("Nein")
+    assert harness.automations() == []
+    assert harness.sink.notify_calls == []
+
+    assert harness.say("Ja") != AUTOMATION_CREATED_TEXT
+    assert harness.automations() == []
+    assert harness.sink.notify_calls == []
+
+
 @pytest.mark.parametrize("sentence", (
     "Schick mir in 10 Sekunden eine Testnachricht.",
     "In 10 Sekunden schick mir eine Testnachricht.",
