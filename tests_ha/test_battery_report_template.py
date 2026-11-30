@@ -26,10 +26,13 @@ async def test_battery_report_reads_valid_live_percentages(hass: HomeAssistant) 
     message = report_message(report, batteries)
     assert message is not None
     preview, source = message
-    assert preview == "Keine Batterie liegt unter 120 %."
+    template = Template(source, hass)
+    for battery in batteries:
+        hass.states.async_set(battery.entity_id, battery.state)
+    assert preview == "Keine Batterie meldet gerade einen Wert."
+    assert template.async_render() == preview
 
     for battery in batteries:
         hass.states.async_set(battery.entity_id, readings[battery.friendly_name])
 
-    template = Template(source, hass)
     assert template.async_render() == "Batterien unter 120 %: Leer (0 %), Voll (100 %)"

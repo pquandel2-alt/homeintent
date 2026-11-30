@@ -252,24 +252,32 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
         if not members:
             return None
         limit = format_spoken_number(report.threshold)
+        missing = "Keine Batterie meldet gerade einen Wert."
+        none_low = f"Keine Batterie liegt unter {limit} %."
         names = json.dumps({entity.entity_id: entity.friendly_name for entity in members}, ensure_ascii=False)
         template = (
-            "{% set ns = namespace(items=[]) %}"
+            "{% set ns = namespace(items=[], readable=false) %}"
             "{% for entity, name in " + names + ".items() %}"
             "{% set value = states(entity) | float(-1) %}"
-            "{% if 0 <= value <= 100 and value < " + f"{report.threshold:g}" + " %}"
+            "{% if 0 <= value <= 100 %}"
+            "{% set ns.readable = true %}"
+            "{% if value < " + f"{report.threshold:g}" + " %}"
             "{% set ns.items = ns.items + [name ~ ' (' ~ (value | round(0) | int) ~ ' %)'] %}"
-            "{% endif %}{% endfor %}"
+            "{% endif %}{% endif %}{% endfor %}"
             "{{ ('Batterien unter " + limit + " %: ' ~ ns.items | join(', ')) if ns.items "
-            "else 'Keine Batterie liegt unter " + limit + " %.' }}"
+            "else '" + none_low + "' if ns.readable else '" + missing + "' }}"
         )
         # The spoken form is what the report would say right now (7.9.3 A5).
+        readable = False
         low = []
         for entity in members:
             value = _percent(entity)
-            if value is not None and value < report.threshold:
+            if value is None:
+                continue
+            readable = True
+            if value < report.threshold:
                 low.append(f"{entity.friendly_name} ({round(value)} %)")
-        spoken = f"Batterien unter {limit} %: " + ", ".join(low) if low else f"Keine Batterie liegt unter {limit} %."
+        spoken = f"Batterien unter {limit} %: " + ", ".join(low) if low else (none_low if readable else missing)
         return spoken, template
     members = device_entities(entities)
     if not members:
