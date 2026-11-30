@@ -24,6 +24,7 @@ _HEADS = {
     "schick": ("Schick {r} aufs Handy", ": "),
     "schreib": ("Schreib {r}", ", dass "),
     "bescheid": ("Sag {r} Bescheid", ", dass "),
+    "mitteilen": ("Teil {r} mit", ", dass "),
     "nachricht": ("Schicke {r} eine Nachricht", ": "),
     "push_an": ("Push an {a}", ": "),
 }
