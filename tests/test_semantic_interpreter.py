@@ -1,6 +1,10 @@
+from dataclasses import replace
+
+from _testhaus import house_entities
 from homeintent.entities import EntitySnapshot
 from homeintent.nlu.language_frontend import analyse_language
 from homeintent.nlu.parser import ClarificationRequest, ParseResult
+from homeintent.nlu.semantic_compiler import SemanticQueryCompiler
 from homeintent.nlu.semantic_interpreter import SemanticInterpreter
 from homeintent.nlu.understanding import EvidenceKind, EvidencePolarity
 from homeintent.nlu.semantic_graph import SemanticNodeKind
@@ -181,6 +185,24 @@ def test_measurement_query_compiles_from_property_and_location_in_free_order():
         "sensor.kueche_temp",
     }
     assert any(candidate.complete for candidate in result.candidates)
+
+
+def test_named_battery_measurement_respects_the_spoken_floor():
+    entities = house_entities()
+    target = next(entity for entity in entities if entity.entity_id == "sensor.batterie_rauchmelder_oben")
+    elsewhere = replace(target, entity_id="sensor.batterie_rauchmelder_unten", floor_id="erdgeschoss")
+    question = "Wie ist der Batteriestand vom Rauchmelder oben?"
+
+    result = SemanticQueryCompiler.compile(question, [*entities, elsewhere])
+    assert result is not None
+    assert result.frame.intent == "HassGetState"
+    assert result.resolved_entities == [target]
+
+    wrong_floor = [entity for entity in entities if entity != target] + [elsewhere]
+    assert SemanticQueryCompiler.compile(question, wrong_floor) is None
+
+    duplicate = replace(target, entity_id="sensor.batterie_rauchmelder_oben_zwei")
+    assert SemanticQueryCompiler.compile(question, [duplicate, *entities]) is None
 
 
 def test_verb_state_query_is_a_grounded_read_only_semantic_result():
