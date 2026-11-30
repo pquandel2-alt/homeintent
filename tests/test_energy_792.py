@@ -143,6 +143,17 @@ def test_implicit_live_power_requires_an_unqualified_present_question(question):
     assert current_power_answer(question, house_entities()) is None
 
 
+@pytest.mark.parametrize("question", [
+    "Wie viele Kilowattstunden verbraucht die Waschmaschine gerade?",
+    "Wie viel kWh verbraucht die Waschmaschine aktuell?",
+    "Wie viel Strom verbraucht die Waschmaschine gerade in kWh?",
+])
+def test_current_power_does_not_answer_explicit_energy_units(question):
+    from homeintent.energy_query import current_power_answer
+
+    assert current_power_answer(question, house_entities()) is None
+
+
 def test_implicit_live_power_requires_a_unique_power_sensor():
     from homeintent.energy_query import current_power_answer
 

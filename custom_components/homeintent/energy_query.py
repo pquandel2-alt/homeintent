@@ -48,7 +48,8 @@ _CONSUME_VERBS = frozenset({
     "verbraucht", "verbrauchte", "verbrauchten", "gebraucht", "gezogen", "verbrauch", "gekostet",
     "verbraucht hat",
 })
-_ENERGY_WORDS = frozenset({"strom", "energie", "kwh", "kilowattstunden", "stromverbrauch", "energieverbrauch"})
+_ENERGY_UNITS = frozenset({"kwh", "kilowattstunden"})
+_ENERGY_WORDS = _ENERGY_UNITS | {"strom", "energie", "stromverbrauch", "energieverbrauch"}
 _NOW_WORDS = frozenset({"gerade", "jetzt", "aktuell", "momentan", "derzeit", "zurzeit"})
 _PRESENT_POWER_QUESTION = re.compile(
     r"(?:wie viel|wieviel) strom (?:verbraucht|zieht|braucht) (?:der|die|das) (?P<device>.+)"
@@ -127,6 +128,8 @@ def current_power_answer(text: str, entities: Sequence[EntitySnapshot]) -> str |
     """Answer a present-tense consumption question from a live power sensor."""
     words = _words(text)
     present = set(words)
+    if present & _ENERGY_UNITS:
+        return None
     device_phrase = None
     if present & _NOW_WORDS:
         if not (present & {"verbraucht", "zieht", "braucht"} and present & {"wie", "wieviel", "was"}):
