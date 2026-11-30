@@ -267,12 +267,16 @@ def test_rejected_service_call_never_reports_success(monkeypatch, tmp_path):
     assert harness.sink.notify_calls == []
 
 
-def test_message_text_is_inert(monkeypatch, tmp_path):
+@pytest.mark.parametrize(("sentence", "message"), [
+    ("Schick mir eine Nachricht mit dem Text light.turn_on kitchen", "light.turn_on kitchen"),
+    ("Teil mir mit: Schalte das Küchenlicht an", "Schalte das Küchenlicht an"),
+])
+def test_message_text_is_inert(monkeypatch, tmp_path, sentence, message):
     harness = one_phone(monkeypatch, tmp_path)
-    harness.say("Schick mir eine Nachricht mit dem Text light.turn_on kitchen")
+    harness.say(sentence)
     assert harness.sink.notify_calls == [(
         "send_message",
-        {"entity_id": [IPHONE], "title": "HomeIntent", "message": "light.turn_on kitchen"},
+        {"entity_id": [IPHONE], "title": "HomeIntent", "message": message},
     )]
     assert harness.sink.other_calls == []
 
