@@ -1,0 +1,35 @@
+"""Check battery reports against Home Assistant's real template engine."""
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.template import Template
+
+from custom_components.homeintent.device_health import parse_health_report, report_message
+from custom_components.homeintent.entities import EntitySnapshot
+
+
+async def test_battery_report_reads_valid_live_percentages(hass: HomeAssistant) -> None:
+    report = parse_health_report("Sag mir sonntags um 10 Uhr, welche Batterien unter 120 Prozent liegen.")
+    assert report is not None
+    readings = {
+        "Leer": "0",
+        "Voll": "100",
+        "Zu hoch": "101",
+        "Negativ": "-1",
+        "Nicht numerisch": "NaN",
+        "Unendlich": "inf",
+        "Nicht erreichbar": "unavailable",
+    }
+    batteries = [
+        EntitySnapshot(f"sensor.batterie_{index}", name, "sensor", "unavailable", device_class="battery")
+        for index, name in enumerate(readings)
+    ]
+    message = report_message(report, batteries)
+    assert message is not None
+    preview, source = message
+    assert preview == "Keine Batterie liegt unter 120 %."
+
+    for battery in batteries:
+        hass.states.async_set(battery.entity_id, readings[battery.friendly_name])
+
+    template = Template(source, hass)
+    assert template.async_render() == "Batterien unter 120 %: Leer (0 %), Voll (100 %)"
