@@ -481,7 +481,7 @@ def match_household_query(
             f"{entity.friendly_name} ({value:g} Prozent)"
             for entity in entities
             if entity.domain == "sensor" and entity.device_class == "battery"
-            and (value := _numeric_state(entity)) is not None and value < WEAK_BATTERY_PERCENT
+            and (value := _numeric_state(entity)) is not None and 0 <= value < WEAK_BATTERY_PERCENT
         ]
         if not unavailable and not weak_batteries:
             return _read_only("Ich sehe derzeit keine nicht verfügbaren Geräte oder schwachen Batterien.")
@@ -504,7 +504,7 @@ def match_household_query(
         matches = [
             (entity, value) for entity in entities
             if entity.domain == "sensor" and entity.device_class == "battery"
-            and (value := _numeric_state(entity)) is not None and value < limit
+            and (value := _numeric_state(entity)) is not None and 0 <= value < limit
         ]
         if not matches:
             return _read_only(f"Keine bekannte Batterie liegt unter {limit} Prozent.")

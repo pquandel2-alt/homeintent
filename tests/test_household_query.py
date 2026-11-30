@@ -76,6 +76,23 @@ def test_household_query_answers_from_snapshot_without_service_plan(question, ex
     assert expected in result.response_text
 
 
+@pytest.mark.parametrize("question", [
+    "Welche Batterien sind unter 20 Prozent?",
+    "Gibt es Probleme im Haus?",
+])
+def test_household_battery_queries_skip_invalid_percentages(question):
+    entities = [
+        *ENTITIES,
+        EntitySnapshot("sensor.invalid_battery", "Defekter Messwert", "sensor", "-1", device_class="battery"),
+    ]
+
+    result = match_household_query(question, entities, NOW)
+
+    assert result is not None and result.plan is None
+    assert "Fernbedienung Batterie" in result.response_text
+    assert "Defekter Messwert" not in result.response_text
+
+
 @pytest.mark.parametrize(
     "text",
     (
