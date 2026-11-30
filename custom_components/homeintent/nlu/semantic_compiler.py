@@ -437,9 +437,23 @@ def _compile_measurement_query(
         area_id = floor_id = None
         matched = [named_entity]
     else:
-        if _has_unexplained_meaning(analysis, (location[0],)):
-            return None
         area_id, floor_id = location[1], location[2]
+        if _has_unexplained_meaning(analysis, (location[0],)):
+            if canonical != "temperature" or area_id is None:
+                return None
+            relative_floor = next(
+                (
+                    level for level in ("oben", "unten")
+                    if not _has_unexplained_meaning(analysis, (location[0], level))
+                ),
+                None,
+            )
+            if relative_floor is None:
+                return None
+            resolved_floor = resolve_semantic_location(relative_floor, entities, world_model)
+            if resolved_floor is None or resolved_floor[2] is None:
+                return None
+            floor_id = resolved_floor[2]
         matched = [
             entity
             for entity in entities

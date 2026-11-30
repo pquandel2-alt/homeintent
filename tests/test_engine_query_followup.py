@@ -13,6 +13,7 @@ the ``SemanticCommand`` that becomes the next turn's context, exactly how
 
 from __future__ import annotations
 
+from _testhaus import house_entities
 from homeintent.devices import DeviceSnapshot
 from homeintent.entities import EntitySnapshot
 from homeintent.nlu.context import ConversationContext
@@ -137,6 +138,21 @@ def test_colloquial_temperature_query_resolves_lower_floor(engine):
     assert result is not None
     assert result.command.entities[0].entity_id == "sensor.kueche_temp"
     assert result.response_text == "23 Grad."
+
+
+def test_room_temperature_respects_an_additional_relative_floor(engine):
+    entities = house_entities()
+    result = engine.match("Wie warm ist es oben im Schlafzimmer?", entities)
+
+    assert result is not None
+    assert result.command.entities[0].entity_id == "sensor.temperatur_schlafzimmer"
+    assert result.response_text == "18,1 Grad."
+    assert result.plan is None
+    for text in (
+        "Wie warm ist es unten im Schlafzimmer?",
+        "Wie warm ist es oben und unten im Schlafzimmer?",
+    ):
+        assert engine.match(text, entities) is None
 
 
 def test_battery_query_with_masculine_article(engine):
