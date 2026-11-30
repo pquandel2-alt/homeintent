@@ -83,9 +83,10 @@ def device_entities(entities: Sequence[EntitySnapshot]) -> list[EntitySnapshot]:
 
 def _percent(entity: EntitySnapshot) -> float | None:
     try:
-        return float(entity.state)
+        value = float(entity.state)
     except (TypeError, ValueError):
         return None
+    return value if 0 <= value <= 100 else None
 
 
 def _german_list(values: Sequence[str]) -> str:

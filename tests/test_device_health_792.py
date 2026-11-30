@@ -60,6 +60,14 @@ def test_no_weak_battery(monkeypatch, tmp_path):
     assert turn.speech.startswith("Keine Batterie liegt unter 20 %; am niedrigsten"), turn.speech
 
 
+@pytest.mark.parametrize("state", ["NaN", "inf", "-inf", "-1", "101", "unavailable"])
+def test_invalid_battery_measurement_is_reported_as_missing(monkeypatch, tmp_path, state):
+    battery = next(iter(_batteries().values()))
+    turn = _house(monkeypatch, tmp_path, [replace(battery, state=state)]).say("Welche Batterien sind schwach?")
+    assert turn.speech == f"Keine Batterie meldet gerade einen Wert. Keinen Wert melden: {battery.friendly_name}."
+    assert turn.calls == []
+
+
 @pytest.mark.parametrize("question", [
     "Welche Geräte sind nicht erreichbar?", "Ist etwas offline?", "Welche Geräte sind ausgefallen?",
     "Welche Sensoren sind nicht verfügbar?",
