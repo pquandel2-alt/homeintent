@@ -22,6 +22,7 @@ reads the recorder through ``history_query.async_get_numeric_samples``.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Awaitable, Callable, Mapping, Sequence
@@ -48,6 +49,9 @@ _CONSUME_VERBS = frozenset({
 })
 _ENERGY_WORDS = frozenset({"strom", "energie", "kwh", "kilowattstunden", "stromverbrauch", "energieverbrauch"})
 _NOW_WORDS = frozenset({"gerade", "jetzt", "aktuell", "momentan", "derzeit", "zurzeit"})
+_PRESENT_POWER_QUESTION = re.compile(
+    r"(?:wie viel|wieviel) strom (?:verbraucht|zieht|braucht) (?:der|die|das) (?P<device>.+)"
+)
 # A monitoring request ("Sag mir Bescheid, wenn heute mehr als …") is no question.
 _MONITOR_WORDS = frozenset({"wenn", "sobald", "falls", "bescheid", "melde", "benachrichtige", "warne", "warn"})
 # A statistics question about a sensor ("der höchste Wert vom Stromverbrauch
@@ -119,14 +123,19 @@ def spoken_period(words: Sequence[str], now: datetime) -> tuple[datetime, dateti
 
 
 def current_power_answer(text: str, entities: Sequence[EntitySnapshot]) -> str | None:
-    """"Wie viel verbraucht die Waschmaschine gerade?" - power in W, from
-    the device's power sensor right now (never energy)."""
+    """Answer a present-tense consumption question from a live power sensor."""
     words = _words(text)
     present = set(words)
-    if not (present & _NOW_WORDS and present & {"verbraucht", "zieht", "braucht"} and present & {"wie", "wieviel", "was"}):
-        return None
-    device = {word for word in words if word not in _FILLER and word not in _NOW_WORDS
-              and word not in {"verbraucht", "zieht", "braucht"}}
+    if present & _NOW_WORDS:
+        if not (present & {"verbraucht", "zieht", "braucht"} and present & {"wie", "wieviel", "was"}):
+            return None
+        device = {word for word in words if word not in _FILLER and word not in _NOW_WORDS
+                  and word not in {"verbraucht", "zieht", "braucht"}}
+    else:
+        match = _PRESENT_POWER_QUESTION.fullmatch(" ".join(words))
+        if match is None:
+            return None
+        device = set(match["device"].split())
     if not device or device & _HOUSE_WORDS:
         return None  # the house's own power keeps its established answer
     named = [entity for entity in entities if _is_power(entity) and device <= _name_words(entity)]

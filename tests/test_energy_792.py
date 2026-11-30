@@ -8,12 +8,13 @@ stays power in W, no recorder -> honest answer.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
 
 import _ha_stub
-from _testhaus import PUSH_OPTIONS, HouseConversation
+from _testhaus import PUSH_OPTIONS, HouseConversation, house_entities
 
 _ha_stub.install()
 
@@ -120,10 +121,36 @@ def test_costs_only_with_a_price(monkeypatch, tmp_path, frozen_now):
 @pytest.mark.parametrize("question", [
     "Wie viel verbraucht die Waschmaschine gerade?", "Wie viel Strom zieht die Waschmaschine gerade?",
     "Wie viel verbraucht die Waschmaschine aktuell?",
+    "Wie viel Strom verbraucht die Waschmaschine?",
+    "wieviel strom zieht die waschmaschine",
 ])
 def test_now_stays_power(monkeypatch, tmp_path, question):
-    speech = _house(monkeypatch, tmp_path, {}).say(question).speech
-    assert speech == "Die Waschmaschine verbraucht gerade 1840 Watt.", speech
+    turn = _house(monkeypatch, tmp_path, {}).say(question)
+    assert turn.speech == "Die Waschmaschine verbraucht gerade 1840 Watt.", turn.speech
+    assert not turn.calls
+
+
+@pytest.mark.parametrize("question", [
+    "Wie viel Strom verbraucht die Waschmaschine heute?",
+    "Wie viel Strom hat die Waschmaschine verbraucht?",
+    "Wie viel Energie verbraucht die Waschmaschine?",
+    "Wie viel Strom verbraucht die Waschmaschine pro Waschgang?",
+    "Wie viel Strom verbraucht die Waschmaschine und schalte das Licht aus?",
+])
+def test_implicit_live_power_requires_an_unqualified_present_question(question):
+    from homeintent.energy_query import current_power_answer
+
+    assert current_power_answer(question, house_entities()) is None
+
+
+def test_implicit_live_power_requires_a_unique_power_sensor():
+    from homeintent.energy_query import current_power_answer
+
+    entities = house_entities()
+    meter = next(entity for entity in entities if entity.entity_id == "sensor.leistung_waschmaschine")
+    question = "Wie viel Strom verbraucht die Waschmaschine?"
+    assert current_power_answer(question, [replace(meter, device_class="energy", unit="kWh")]) is None
+    assert current_power_answer(question, [meter, replace(meter, entity_id="sensor.leistung_waschmaschine_2")]) is None
 
 
 def test_without_recorder_is_honest(monkeypatch, tmp_path, frozen_now):
