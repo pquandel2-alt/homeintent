@@ -59,11 +59,16 @@ def test_immediate_push_with_content_reaches_exactly_one_phone(
     assert house.automations() == []
 
 
-def test_person_without_phone_is_named_and_nothing_is_sent(monkeypatch, tmp_path):
+@pytest.mark.parametrize("text", [
+    "Schreib Lena, dass das Essen fertig ist.",
+    "Teile Lena mit, dass das Essen fertig ist.",
+])
+def test_person_without_phone_is_named_and_nothing_is_sent(monkeypatch, tmp_path, text):
     house = HouseConversation(monkeypatch, tmp_path=tmp_path, options=PUSH_OPTIONS)
-    turn = house.say("Schreib Lena, dass das Essen fertig ist.")
+    turn = house.say(text)
     assert turn.calls == []
     assert "Lena" in turn.speech and "nichts gesendet" in turn.speech
+    assert house.automations() == []
 
 
 # --- event notifications ----------------------------------------------------
