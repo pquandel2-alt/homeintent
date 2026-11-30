@@ -328,6 +328,26 @@ def test_screenshot_a_delayed_test_push_full_lifecycle(monkeypatch, tmp_path):
     assert harness.automations() == []
 
 
+def test_delayed_teile_mit_waits_for_confirmation_and_trigger(monkeypatch, tmp_path):
+    harness = one_phone(monkeypatch, tmp_path)
+    preview = harness.say("Teil mir in 10 Sekunden mit, dass das Essen fertig ist.")
+    assert "10 Sekunden" in preview and "Soll ich" in preview
+    assert harness.automations() == []
+    assert harness.sink.notify_calls == []
+
+    assert harness.say("Ja") == AUTOMATION_CREATED_TEXT
+    [automation] = harness.automations()
+    assert automation["triggers"][0]["trigger"] == "time"
+    assert harness.sink.notify_calls == []
+
+    asyncio.run(harness.sink.async_run_automation_actions(automation["actions"]))
+    assert harness.sink.notify_calls == [(
+        "send_message",
+        {"entity_id": [IPHONE], "title": "HomeIntent", "message": "Das Essen ist fertig."},
+    )]
+    assert harness.automations() == []
+
+
 @pytest.mark.parametrize("sentence", (
     "Schick mir in 10 Sekunden eine Testnachricht.",
     "In 10 Sekunden schick mir eine Testnachricht.",
