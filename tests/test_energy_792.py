@@ -153,6 +153,20 @@ def test_implicit_live_power_requires_a_unique_power_sensor():
     assert current_power_answer(question, [meter, replace(meter, entity_id="sensor.leistung_waschmaschine_2")]) is None
 
 
+@pytest.mark.parametrize(("aliases", "matches"), [
+    (("Leistung Waschmaschine", "Keller"), False),
+    (("Keller Waschmaschine",), False),
+    (("Leistung Waschmaschine Keller",), True),
+])
+def test_implicit_live_power_matches_contiguous_words_in_one_name(aliases, matches):
+    from homeintent.energy_query import current_power_answer
+
+    meter = next(entity for entity in house_entities() if entity.entity_id == "sensor.leistung_waschmaschine")
+    meter = replace(meter, aliases=aliases)
+    answer = current_power_answer("Wie viel Strom verbraucht die Waschmaschine Keller?", [meter])
+    assert (answer is not None) is matches
+
+
 def test_without_recorder_is_honest(monkeypatch, tmp_path, frozen_now):
     speech = _house(monkeypatch, tmp_path, None).say("Wie viel Strom hat die Waschmaschine heute verbraucht?").speech
     assert "Recorder" in speech and "rate ich nicht" in speech

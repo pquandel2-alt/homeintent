@@ -126,6 +126,7 @@ def current_power_answer(text: str, entities: Sequence[EntitySnapshot]) -> str |
     """Answer a present-tense consumption question from a live power sensor."""
     words = _words(text)
     present = set(words)
+    device_phrase = None
     if present & _NOW_WORDS:
         if not (present & {"verbraucht", "zieht", "braucht"} and present & {"wie", "wieviel", "was"}):
             return None
@@ -135,10 +136,22 @@ def current_power_answer(text: str, entities: Sequence[EntitySnapshot]) -> str |
         match = _PRESENT_POWER_QUESTION.fullmatch(" ".join(words))
         if match is None:
             return None
-        device = set(match["device"].split())
+        device_phrase = match["device"]
+        device = set(device_phrase.split())
     if not device or device & _HOUSE_WORDS:
         return None  # the house's own power keeps its established answer
-    named = [entity for entity in entities if _is_power(entity) and device <= _name_words(entity)]
+    power_sensors = (entity for entity in entities if _is_power(entity))
+    if device_phrase is None:
+        named = [entity for entity in power_sensors if device <= _name_words(entity)]
+    else:
+        phrase = f" {device_phrase} "
+        named = [
+            entity for entity in power_sensors
+            if any(
+                phrase in (" " + " ".join(_words(name)) + " ")
+                for name in (entity.friendly_name, *entity.aliases)
+            )
+        ]
     if len(named) != 1:
         return None
     entity = named[0]
