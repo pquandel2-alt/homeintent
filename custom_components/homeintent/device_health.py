@@ -33,6 +33,7 @@ __all__ = (
     "UNAVAILABLE_MIN_SECONDS",
     "answer_health_query",
     "battery_entities",
+    "battery_percentage",
     "device_entities",
     "is_availability_event",
     "HealthReport",
@@ -81,7 +82,7 @@ def device_entities(entities: Sequence[EntitySnapshot]) -> list[EntitySnapshot]:
     return [entity for entity in entities if entity.domain in DEVICE_DOMAINS]
 
 
-def _percent(entity: EntitySnapshot) -> float | None:
+def battery_percentage(entity: EntitySnapshot) -> float | None:
     try:
         value = float(entity.state)
     except (TypeError, ValueError):
@@ -116,9 +117,9 @@ def _battery_answer(words: list[str], entities: Sequence[EntitySnapshot]) -> str
     if not batteries:
         return "Ich sehe keinen Batteriesensor. Batteriestände kann ich nur über freigegebene Batteriesensoren nennen."
     limit = _threshold(words)
-    readable = [(entity, value) for entity in batteries if (value := _percent(entity)) is not None]
+    readable = [(entity, value) for entity in batteries if (value := battery_percentage(entity)) is not None]
     low = sorted(((entity, value) for entity, value in readable if value < limit), key=lambda item: item[1])
-    unknown = [entity.friendly_name for entity in batteries if _percent(entity) is None]
+    unknown = [entity.friendly_name for entity in batteries if battery_percentage(entity) is None]
     limit_text = f"{format_spoken_number(limit)} %"
     if low:
         listed = _german_list([f"{entity.friendly_name} ({format_spoken_number(value)} %)" for entity, value in low])
@@ -271,7 +272,7 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
         readable = False
         low = []
         for entity in members:
-            value = _percent(entity)
+            value = battery_percentage(entity)
             if value is None:
                 continue
             readable = True

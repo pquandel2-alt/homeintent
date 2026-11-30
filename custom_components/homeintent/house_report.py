@@ -230,6 +230,7 @@ class WeeklyFacts:
     fired: tuple[tuple[str, int], ...] = ()  # monitor/automation name, runs
     findings: tuple[str, ...] = ()  # monitor runtime (warnings, notable values)
     recorder: bool = True
+    battery_readings_missing: bool = False
 
 
 def _number(value: float) -> str:
@@ -244,6 +245,9 @@ def render_weekly(facts: WeeklyFacts) -> tuple[str, str]:
     if facts.batteries:
         short.append(f"{len(facts.batteries)} schwache Batterie{'n' if len(facts.batteries) > 1 else ''}")
         full.append("Schwache Batterien: " + ", ".join(f"{name} ({round(value)} %)" for name, value in facts.batteries))
+    elif facts.battery_readings_missing:
+        short.append("keine gültigen Batteriewerte")
+        full.append("Keine Batterie meldet gerade einen Wert")
     else:
         full.append("Keine Batterie ist schwach")
     if facts.unavailable:

@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 import types
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -202,6 +203,22 @@ def test_unavailable_devices_are_reported(monkeypatch, tmp_path, now):
     _, [(_, data)], _ = _send(house, report_id, now, entities=entities)
     assert "1 Gerät nicht erreichbar" in data["message"]
     assert "Nicht erreichbar: Stehlampe" in house.say("Zeig mir den Haus-Bericht.").speech
+
+
+def test_weekly_report_distinguishes_missing_battery_readings(monkeypatch, tmp_path, now):
+    house = _house(monkeypatch, tmp_path)
+    house.say("Schick mir jeden Sonntag um 18 Uhr einen Haus-Bericht.")
+    house.say("Ja.")
+    report_id = house.automations()[0]["actions"][0]["data"]["report_id"]
+    entities = [
+        replace(entity, state="NaN") if entity.device_class == "battery" else entity
+        for entity in house_entities()
+    ]
+
+    _, [(_, data)], _ = _send(house, report_id, now, entities=entities)
+
+    assert "keine gültigen Batteriewerte" in data["message"]
+    assert "Keine Batterie meldet gerade einen Wert" in house.say("Zeig mir den Haus-Bericht.").speech
 
 
 def test_unknown_report_id_sends_nothing(monkeypatch, tmp_path, now):
