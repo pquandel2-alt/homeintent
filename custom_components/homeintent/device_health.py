@@ -257,7 +257,7 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
             "{% set ns = namespace(items=[]) %}"
             "{% for entity, name in " + names + ".items() %}"
             "{% set value = states(entity) | float(-1) %}"
-            "{% if 0 <= value < " + f"{report.threshold:g}" + " %}"
+            "{% if 0 <= value <= 100 and value < " + f"{report.threshold:g}" + " %}"
             "{% set ns.items = ns.items + [name ~ ' (' ~ (value | round(0) | int) ~ ' %)'] %}"
             "{% endif %}{% endfor %}"
             "{{ ('Batterien unter " + limit + " %: ' ~ ns.items | join(', ')) if ns.items "
@@ -266,11 +266,8 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
         # The spoken form is what the report would say right now (7.9.3 A5).
         low = []
         for entity in members:
-            try:
-                value = float(entity.state)
-            except (TypeError, ValueError):
-                continue
-            if 0 <= value < report.threshold:
+            value = _percent(entity)
+            if value is not None and value < report.threshold:
                 low.append(f"{entity.friendly_name} ({round(value)} %)")
         spoken = f"Batterien unter {limit} %: " + ", ".join(low) if low else f"Keine Batterie liegt unter {limit} %."
         return spoken, template

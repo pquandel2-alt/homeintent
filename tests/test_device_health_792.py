@@ -20,7 +20,7 @@ from dataclasses import replace
 
 import pytest
 
-from _ha_sim import World, for_trigger_fires, run
+from _ha_sim import World, for_trigger_fires, render_message, run
 from _testhaus import PUSH_OPTIONS, HouseConversation, house_entities, offers_setup
 
 
@@ -171,6 +171,25 @@ def test_battery_report(monkeypatch, tmp_path, schedule, question):
         world.states[entity] = "90"
     [sent] = run(automation["actions"], world)
     assert sent.message == "Keine Batterie liegt unter 30 %."
+
+
+def test_battery_report_skips_out_of_range_values_in_preview_and_template():
+    from homeintent.device_health import parse_health_report, report_message
+
+    report = parse_health_report("Sag mir sonntags um 10 Uhr, welche Batterien unter 120 Prozent liegen.")
+    assert report is not None
+    empty, full, invalid, *_ = _batteries().values()
+    batteries = [
+        replace(empty, state="0"),
+        replace(full, state="100"),
+        replace(invalid, state="101"),
+    ]
+    message = report_message(report, batteries)
+    assert message is not None
+    preview, template = message
+    expected = f"Batterien unter 120 %: {empty.friendly_name} (0 %), {full.friendly_name} (100 %)"
+    assert preview == expected
+    assert render_message(template, World({battery.entity_id: battery.state for battery in batteries})) == expected
 
 
 def test_report_without_time_asks(monkeypatch, tmp_path):
