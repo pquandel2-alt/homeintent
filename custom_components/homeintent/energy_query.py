@@ -23,7 +23,6 @@ reads the recorder through ``history_query.async_get_numeric_samples``.
 from __future__ import annotations
 
 import math
-import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Awaitable, Callable, Mapping, Sequence
@@ -51,9 +50,7 @@ _CONSUME_VERBS = frozenset({
 _ENERGY_UNITS = frozenset({"kwh", "kilowattstunden"})
 _ENERGY_WORDS = _ENERGY_UNITS | {"strom", "energie", "stromverbrauch", "energieverbrauch"}
 _NOW_WORDS = frozenset({"gerade", "jetzt", "aktuell", "momentan", "derzeit", "zurzeit"})
-_PRESENT_POWER_QUESTION = re.compile(
-    r"(?:wie viel|wieviel) strom (?:verbraucht|zieht|braucht) (?:der|die|das) (?P<device>.+)"
-)
+_LIVE_POWER_VERBS = frozenset({"verbraucht", "zieht", "braucht"})
 # A monitoring request ("Sag mir Bescheid, wenn heute mehr als …") is no question.
 _MONITOR_WORDS = frozenset({"wenn", "sobald", "falls", "bescheid", "melde", "benachrichtige", "warne", "warn"})
 # A statistics question about a sensor ("der höchste Wert vom Stromverbrauch
@@ -132,15 +129,21 @@ def current_power_answer(text: str, entities: Sequence[EntitySnapshot]) -> str |
         return None
     device_phrase = None
     if present & _NOW_WORDS:
-        if not (present & {"verbraucht", "zieht", "braucht"} and present & {"wie", "wieviel", "was"}):
+        if not (present & _LIVE_POWER_VERBS and present & {"wie", "wieviel", "was"}):
             return None
         device = {word for word in words if word not in _FILLER and word not in _NOW_WORDS
-                  and word not in {"verbraucht", "zieht", "braucht"}}
+                  and word not in _LIVE_POWER_VERBS}
     else:
-        match = _PRESENT_POWER_QUESTION.fullmatch(" ".join(words))
-        if match is None:
+        quantity, _, remainder = " ".join(words).partition(" strom ")
+        target = remainder.split(" ", 2)
+        if (
+            quantity not in {"wie viel", "wieviel"}
+            or len(target) != 3
+            or target[0] not in _LIVE_POWER_VERBS
+            or target[1] not in {"der", "die", "das"}
+        ):
             return None
-        device_phrase = match["device"]
+        device_phrase = target[2]
         device = set(device_phrase.split())
     if not device or device & _HOUSE_WORDS:
         return None  # the house's own power keeps its established answer
