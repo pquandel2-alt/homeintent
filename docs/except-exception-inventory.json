@@ -709,7 +709,7 @@
     {
       "id": "custom_components/homeintent/energy_query.py::async_energy_dashboard_price::1",
       "path": "custom_components/homeintent/energy_query.py",
-      "line": 297,
+      "line": 328,
       "scope": "async_energy_dashboard_price",
       "caught": "Exception",
       "classification": "FALLBACK",
