@@ -22,6 +22,7 @@ reads the recorder through ``history_query.async_get_numeric_samples``.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -158,6 +159,8 @@ def current_power_answer(text: str, entities: Sequence[EntitySnapshot]) -> str |
     try:
         value = float(entity.state)
     except (TypeError, ValueError):
+        return f"{entity.friendly_name} meldet gerade keinen Wert."
+    if not math.isfinite(value):
         return f"{entity.friendly_name} meldet gerade keinen Wert."
     return f"{_subject(_device_label(entity))} verbraucht gerade {format_spoken_number(value)} {spoken_unit(entity.unit or 'W')}."
 

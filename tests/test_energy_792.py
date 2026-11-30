@@ -167,6 +167,17 @@ def test_implicit_live_power_matches_contiguous_words_in_one_name(aliases, match
     assert (answer is not None) is matches
 
 
+@pytest.mark.parametrize("state", ["unavailable", "NaN", "Infinity", "-Infinity", "1e999"])
+def test_current_power_reports_invalid_measurement_as_unavailable(state):
+    from homeintent.energy_query import current_power_answer
+
+    meter = next(entity for entity in house_entities() if entity.entity_id == "sensor.leistung_waschmaschine")
+    answer = current_power_answer(
+        "Wie viel Strom verbraucht die Waschmaschine?", [replace(meter, state=state)]
+    )
+    assert answer == f"{meter.friendly_name} meldet gerade keinen Wert."
+
+
 def test_without_recorder_is_honest(monkeypatch, tmp_path, frozen_now):
     speech = _house(monkeypatch, tmp_path, None).say("Wie viel Strom hat die Waschmaschine heute verbraucht?").speech
     assert "Recorder" in speech and "rate ich nicht" in speech
