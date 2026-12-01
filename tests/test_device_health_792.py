@@ -283,3 +283,14 @@ def test_battery_threshold_uses_fractional_part_in_query_and_report(threshold):
 
     assert answer is not None and answer.startswith("Unter 9,5 % liegt Batterie Rauchmelder oben (9 %)")
     assert report is not None and report.threshold == 9.5
+
+
+@pytest.mark.parametrize(("threshold", "expected"), [
+    ("20", "Unter 20 % liegt Türakku (19,99999 %)."),
+    ("19,99999", "Keine Batterie liegt unter 19,99999 %; am niedrigsten ist Türakku mit 19,99999 %."),
+])
+def test_battery_query_preserves_reading_and_threshold_precision(threshold, expected):
+    from homeintent.device_health import answer_health_query
+
+    sensor = replace(next(iter(_batteries().values())), friendly_name="Türakku", state="19.99999")
+    assert answer_health_query(f"Zeig welche Batterien unter {threshold} Prozent liegen", [sensor]) == expected

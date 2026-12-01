@@ -26,7 +26,7 @@ import re
 from dataclasses import dataclass
 from typing import Sequence
 
-from .entities import EntitySnapshot, format_spoken_number, normalize_for_compare
+from .entities import EntitySnapshot, normalize_for_compare
 
 __all__ = (
     "DEVICE_DOMAINS",
@@ -156,15 +156,15 @@ def _battery_answer(words: list[str], entities: Sequence[EntitySnapshot]) -> str
         else:
             readable.append((entity, value))
     low = sorted(((entity, value) for entity, value in readable if value < limit), key=lambda item: item[1])
-    limit_text = f"{format_spoken_number(limit)} %"
+    limit_text = f"{format_battery_percentage(limit)} %"
     if low:
-        listed = _german_list([f"{entity.friendly_name} ({format_spoken_number(value)} %)" for entity, value in low])
+        listed = _german_list([f"{entity.friendly_name} ({format_battery_percentage(value)} %)" for entity, value in low])
         head = f"Unter {limit_text} liegt {listed}." if len(low) == 1 else f"Unter {limit_text} liegen {listed}."
     elif readable:
         lowest, value = min(readable, key=lambda item: item[1])
         head = (
             f"Keine Batterie liegt unter {limit_text}; am niedrigsten ist {lowest.friendly_name} "
-            f"mit {format_spoken_number(value)} %."
+            f"mit {format_battery_percentage(value)} %."
         )
     else:
         head = "Keine Batterie meldet gerade einen Wert."
