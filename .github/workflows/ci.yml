@@ -33,6 +33,14 @@ jobs:
           cache-dependency-path: requirements-dev.txt
       - name: Testabhängigkeiten installieren
         run: python -m pip install --requirement requirements-dev.txt
+      - name: Statische Importprüfung
+        run: python -m pyflakes custom_components tests tests_ha scripts
+      - name: Regex-Klassifikation prüfen
+        if: matrix.python-version == '3.12'
+        run: python -m pytest -q tests/test_regex_classification.py
+      - name: Breite Exception-Handler gegen Inventar prüfen
+        if: matrix.python-version == '3.12'
+        run: python scripts/exception_inventory.py --check
       - name: Sprachverständnis-Sicherheitsgate
         run: bash scripts/run_language_eval.sh
       - name: Korpus-Signaturen gegen Baseline prüfen
@@ -309,11 +317,6 @@ jobs:
       - name: Learning-Center Pyright-Strict-Scope absichern
         if: matrix.python-version == '3.12'
         run: python -m pyright --project pyrightconfig-learning-center-strict.json
-      - name: Breite Exception-Handler gegen Inventar prüfen
-        if: matrix.python-version == '3.12'
-        run: python scripts/exception_inventory.py --check
-      - name: Statische Importprüfung
-        run: python -m pyflakes custom_components tests tests_ha scripts
 
   tests-hassil-home-assistant:
     # The stub suite pins hassil 3.11; Home Assistant 2026.9 ships 3.12 whose
