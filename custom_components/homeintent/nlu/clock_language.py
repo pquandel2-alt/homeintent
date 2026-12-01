@@ -54,7 +54,10 @@ def _digit_clock(word: str) -> tuple[int, int] | None:
     """"18:30" / "18.30" as one token."""
     for separator in (":", "."):
         hour, found, minute = word.partition(separator)
-        if found and hour.isdigit() and minute.isdigit() and len(minute) == 2:
+        if (
+            found and len(hour) <= 2 and hour.isdecimal()
+            and len(minute) == 2 and minute.isdecimal()
+        ):
             if int(hour) <= 24 and int(minute) < 60:
                 return int(hour), int(minute)
     return None

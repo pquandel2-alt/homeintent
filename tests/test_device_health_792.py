@@ -349,6 +349,7 @@ def test_battery_report_explains_absent_sensors_before_asking_for_schedule(monke
 
 @pytest.mark.parametrize(("clock", "hour", "minute"), [
     ("7:30 Uhr", 7, 30),
+    ("07:30 Uhr", 7, 30),
     ("sieben Uhr dreißig", 7, 30),
     ("sieben Uhr", 7, 0),
     ("7 Uhr abends", 19, 0),
@@ -401,8 +402,8 @@ def test_battery_report_does_not_choose_between_recurrence_days(days):
     ) is None
 
 
-@pytest.mark.parametrize("clock", ["7:3 Uhr", "7:300 Uhr", "7.300 Uhr", "7,30 Uhr", "7,3 Uhr"])
-def test_battery_report_does_not_truncate_invalid_minutes(clock):
+@pytest.mark.parametrize("clock", ["7:3 Uhr", "7:300 Uhr", "7.300 Uhr", "7,30 Uhr", "7,3 Uhr", "007:30 Uhr", "007.30 Uhr"])
+def test_battery_report_does_not_truncate_invalid_clock_fields(clock):
     from homeintent.device_health import parse_health_report
 
     assert parse_health_report(
