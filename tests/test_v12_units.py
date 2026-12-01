@@ -65,6 +65,9 @@ from homeintent.proactive_model import AutoOperator
     ("In einer Stunde", ProposalChoice.LATER, 60),
     ("Frag mich in 5 Minuten nochmal", ProposalChoice.LATER, 5),
     ("in 999 stunden", ProposalChoice.LATER, 720),
+    ("in 1000 Minuten", ProposalChoice.LATER, 720),
+    ("in 0005 Minuten", ProposalChoice.LATER, 5),
+    pytest.param(f"in {'9' * 5000} Stunden", ProposalChoice.LATER, 720, id="oversized-hours"),
 ])
 def test_reply_classification(text, choice, minutes):
     reply = classify_proposal_reply(text)

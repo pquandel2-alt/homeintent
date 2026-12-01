@@ -74,7 +74,7 @@ _LATER = frozenset({
 })
 _LATER_MINUTES_RE = re.compile(
     r"^(?:erinnere\s+mich|frag\s+mich|sag\s+es\s+mir)?\s*(?:bitte\s+)?"
-    r"in\s+(?P<n>\d{1,3}|einer|eins|zwei|drei|fuenf|zehn|fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)\s+"
+    r"in\s+(?P<n>\d+|einer|eins|zwei|drei|fuenf|zehn|fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)\s+"
     r"(?P<unit>minute|minuten|stunde|stunden)(?:\s+nochmal|\s+noch\s+einmal|\s+erneut)?(?:\s+bitte)?$"
 )
 _NUMBER_WORDS = {
@@ -110,8 +110,13 @@ def classify_proposal_reply(text: str) -> ProposalReply | None:
     match = _LATER_MINUTES_RE.fullmatch(normalized)
     if match is not None:
         raw = match.group("n")
-        amount = int(raw) if raw.isdigit() else _NUMBER_WORDS[raw]
         unit = timedelta(hours=1) if match.group("unit").startswith("stunde") else timedelta(minutes=1)
+        if raw.isdecimal():
+            digits = raw.lstrip("0") or "0"
+            maximum = MAX_SNOOZE // unit
+            amount = int(digits) if len(digits) <= len(str(maximum)) else maximum
+        else:
+            amount = _NUMBER_WORDS[raw]
         snooze = min(MAX_SNOOZE, max(timedelta(minutes=1), unit * amount))
         return ProposalReply(ProposalChoice.LATER, snooze)
     return None
