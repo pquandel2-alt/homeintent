@@ -211,8 +211,8 @@ def test_problem_report_ignores_never_activated_scenes_but_keeps_unknown_devices
 
 
 @pytest.mark.parametrize(("limit", "expected"), [
-    (100, "Keine bekannte Batterie liegt unter 100 Prozent."),
-    (120, "Unter 120 Prozent: Voller Akku mit 100 Prozent."),
+    (100, "Keine Batterie mit gültigem Messwert liegt unter 100 Prozent. 1 Batterie ohne gültigen Messwert."),
+    (120, "Unter 120 Prozent: Voller Akku mit 100 Prozent. 1 Batterie ohne gültigen Messwert."),
 ])
 def test_household_battery_query_keeps_threshold_separate_from_valid_range(limit, expected):
     entities = [

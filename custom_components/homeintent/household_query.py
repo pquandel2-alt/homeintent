@@ -531,14 +531,20 @@ def match_household_query(
         if batteries and not readings:
             return _read_only("Keine der erfassten Batterien meldet gerade einen gültigen Wert.")
         matches = [(entity, value) for entity, value in readings if value < limit]
-        if not matches:
-            return _read_only(f"Keine bekannte Batterie liegt unter {limit_text} Prozent.")
-        return _read_only(
-            f"Unter {limit_text} Prozent: " + ", ".join(
+        missing_count = len(batteries) - len(readings)
+        if matches:
+            answer = f"Unter {limit_text} Prozent: " + ", ".join(
                 f"{entity.friendly_name} mit {format_battery_percentage(value)} Prozent"
                 for entity, value in sorted(matches, key=lambda item: item[1])
             ) + "."
-        )
+        elif missing_count:
+            answer = f"Keine Batterie mit gültigem Messwert liegt unter {limit_text} Prozent."
+        else:
+            answer = f"Keine bekannte Batterie liegt unter {limit_text} Prozent."
+        if missing_count:
+            noun = "Batterien" if missing_count > 1 else "Batterie"
+            answer += f" {missing_count} {noun} ohne gültigen Messwert."
+        return _read_only(answer)
 
     if has(tokens, "wann geht die sonne auf|unter"):
         sun = next((entity for entity in entities if entity.entity_id == "sun.sun"), None)
