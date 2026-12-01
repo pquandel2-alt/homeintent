@@ -379,3 +379,14 @@ def test_semantic_battery_comparison_recognizes_synonyms(noun):
 
     assert result is not None
     assert result.resolved_entities == [sensor]
+
+
+@pytest.mark.parametrize("thresholds", ["20 oder 30 Prozent", "30 % oder 20 %"])
+def test_battery_comparison_feedback_asks_for_one_threshold(engine, thresholds):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", "75", device_class="battery")
+    question = f"Welche Akkus liegen über {thresholds}?"
+
+    assert engine.match(question, [sensor]) is None
+    assert engine.failure_feedback(question, [sensor]) == (
+        "Bitte nenne genau eine Prozentschwelle für die Batterien."
+    )

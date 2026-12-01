@@ -721,8 +721,15 @@ def empty_comparison_answer(text: str, entities: list[EntitySnapshot]) -> str | 
     from .normalize import normalize
 
     normalized = normalize(text)
+    analysis = analyse_semantics(normalized)
+    if (
+        "battery" in analysis.values(SemanticKind.PROPERTY)
+        and analysis.values(SemanticKind.COMPARATOR)
+        and has_multiple_battery_thresholds(normalized)
+    ):
+        return "Bitte nenne genau eine Prozentschwelle für die Batterien."
     result = _compile_comparison_query(
-        normalized, entities, analyse_semantics(normalized), empty_answer=True
+        normalized, entities, analysis, empty_answer=True
     )
     return result.response_text if result is not None and not result.resolved_entities else None
 
