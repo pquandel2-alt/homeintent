@@ -166,7 +166,7 @@ def test_battery_report(monkeypatch, tmp_path, schedule, question):
     assert automation["triggers"] == [{"trigger": "time", "at": "10:00:00"}]
     world = World({e.entity_id: e.state for e in house_entities()})
     [sent] = run(automation["actions"], world)
-    assert sent.message == "Batterien unter 30 %: Batterie Fenstersensor Bad (14 %), Batterie Rauchmelder oben (9 %)"
+    assert sent.message == "Batterien unter 30 %: Batterie Rauchmelder oben (9 %), Batterie Fenstersensor Bad (14 %)"
     for entity in _batteries():
         world.states[entity] = "90"
     [sent] = run(automation["actions"], world)
@@ -206,8 +206,8 @@ def test_a_report_is_never_answered_now(monkeypatch, tmp_path):
     # the preview, which still waits for "Ja"; nothing is answered or sent.
     turn = _house(monkeypatch, tmp_path).say("Sag mir jeden Sonntag um 10 Uhr, welche Batterien unter 30 Prozent sind.")
     assert offers_setup(turn.speech)
-    assert "zum Beispiel „Batterien unter 30 %: Batterie Fenstersensor Bad (14 %), " \
-        "Batterie Rauchmelder oben (9 %)“" in turn.speech, turn.speech
+    assert "zum Beispiel „Batterien unter 30 %: Batterie Rauchmelder oben (9 %), " \
+        "Batterie Fenstersensor Bad (14 %)“" in turn.speech, turn.speech
     assert turn.speech.count("Batterie Rauchmelder oben (9 %)") == 1
     assert not [call for call in turn.calls if call[0] == "notify"]
 

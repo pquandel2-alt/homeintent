@@ -304,14 +304,15 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
             "{% set ns.readable = true %}"
             "{% if value < " + threshold_literal + " %}"
             "{% set spoken_value = (value | int) if value == (value | int) else (value | string | replace('.', ',')) %}"
-            "{% set ns.items = ns.items + [name ~ ' (' ~ spoken_value ~ ' %)'] %}"
+            "{% set ns.items = ns.items + [(value, name ~ ' (' ~ spoken_value ~ ' %)')] %}"
             "{% endif %}{% endif %}{% endfor %}"
-            "{{ ('Batterien unter " + limit + " %: ' ~ ns.items | join(', ')) if ns.items "
+            "{{ ('Batterien unter " + limit + " %: ' ~ ns.items | sort(attribute=0) "
+            "| map(attribute=1) | join(', ')) if ns.items "
             "else '" + none_low + "' if ns.readable else '" + missing + "' }}"
         )
         # The spoken form is what the report would say right now (7.9.3 A5).
         readable = False
-        low = []
+        low: list[tuple[float, str]] = []
         for entity in members:
             value = battery_percentage(entity)
             if value is None:
@@ -319,8 +320,12 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
             readable = True
             if value < report.threshold:
                 spoken_value = format_battery_percentage(value)
-                low.append(f"{entity.friendly_name} ({spoken_value} %)")
-        spoken = f"Batterien unter {limit} %: " + ", ".join(low) if low else (none_low if readable else missing)
+                low.append((value, f"{entity.friendly_name} ({spoken_value} %)"))
+        low.sort(key=lambda item: item[0])
+        spoken = (
+            f"Batterien unter {limit} %: " + ", ".join(label for _, label in low)
+            if low else (none_low if readable else missing)
+        )
         return spoken, template
     members = device_entities(entities)
     if not members:

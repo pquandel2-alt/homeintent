@@ -51,3 +51,22 @@ async def test_battery_report_preserves_fractional_readings(hass: HomeAssistant,
 
     assert preview == f"Batterien unter {threshold} %: Türakku (19,5 %)"
     assert Template(source, hass).async_render() == preview
+
+
+async def test_battery_report_sorts_by_current_reading(hass: HomeAssistant) -> None:
+    report = parse_health_report("Sag mir sonntags um 10 Uhr, welche Batterien unter 20 Prozent liegen.")
+    assert report is not None
+    door = EntitySnapshot("sensor.tuerakku", "Türakku", "sensor", "10", device_class="battery")
+    window = EntitySnapshot("sensor.fensterakku", "Fensterakku", "sensor", "9.5", device_class="battery")
+    message = report_message(report, [door, window])
+    assert message is not None
+    preview, source = message
+    template = Template(source, hass)
+    hass.states.async_set(door.entity_id, door.state)
+    hass.states.async_set(window.entity_id, window.state)
+
+    assert preview == "Batterien unter 20 %: Fensterakku (9,5 %), Türakku (10 %)"
+    assert template.async_render() == preview
+
+    hass.states.async_set(door.entity_id, "8")
+    assert template.async_render() == "Batterien unter 20 %: Türakku (8 %), Fensterakku (9,5 %)"
