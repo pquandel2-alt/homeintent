@@ -149,7 +149,7 @@ def _battery_limit(tokens: list[Word], text: str) -> float | Literal["ambiguous"
         if number + 1 >= len(tokens):
             continue
         threshold = tokens[number].key.replace("−", "-")
-        digits = threshold.removeprefix("-")
+        digits = threshold[1:] if threshold.startswith(("+", "-")) else threshold
         if not digits.isdecimal() or len(digits) > 3:
             continue
         if has_multiple_battery_thresholds(text[tokens[number].start:]):
