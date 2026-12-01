@@ -25,6 +25,7 @@ _HEADS = {
     "schreib": ("Schreib {r}", ", dass "),
     "bescheid": ("Sag {r} Bescheid", ", dass "),
     "mitteilen": ("Teil {r} mit", ", dass "),
+    "mitteilen_folgendes": ("Teile {r} Folgendes mit", ": "),
     "nachricht": ("Schicke {r} eine Nachricht", ": "),
     "push_an": ("Push an {a}", ": "),
 }

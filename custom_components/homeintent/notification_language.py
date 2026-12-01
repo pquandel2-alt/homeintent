@@ -345,8 +345,10 @@ def _parse_head(
             return found[0][0], found[0][1], False
         return None
     if verb in {"teil", "teile"} and content and keys[-1] == "mit":
-        found = _recipient_at(tokens[:-1], 1, two_words=True)
-        if found is not None and 2 + found[1] == len(keys):
+        head_end = -2 if keys[-2] == "folgendes" else -1
+        recipient_head = tokens[:head_end]
+        found = _recipient_at(recipient_head, 1, two_words=True)
+        if found is not None and 1 + found[1] == len(recipient_head):
             return found[0][0], found[0][1], False
         return None
     # Recipient first (modal infinitive): "mich benachrichtigen (lassen)",

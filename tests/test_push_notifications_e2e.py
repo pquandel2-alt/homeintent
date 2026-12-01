@@ -270,6 +270,7 @@ def test_rejected_service_call_never_reports_success(monkeypatch, tmp_path):
 @pytest.mark.parametrize(("sentence", "message"), [
     ("Schick mir eine Nachricht mit dem Text light.turn_on kitchen", "light.turn_on kitchen"),
     ("Teil mir mit: Schalte das Küchenlicht an", "Schalte das Küchenlicht an"),
+    ("Teile mir bitte Folgendes mit: Schalte das Küchenlicht an", "Schalte das Küchenlicht an"),
 ])
 def test_message_text_is_inert(monkeypatch, tmp_path, sentence, message):
     harness = one_phone(monkeypatch, tmp_path)
