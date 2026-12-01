@@ -144,17 +144,28 @@ def test_colloquial_temperature_query_resolves_lower_floor(engine):
 
 def test_room_temperature_respects_an_additional_relative_floor(engine):
     entities = house_entities()
-    result = engine.match("Wie warm ist es oben im Schlafzimmer?", entities)
-
-    assert result is not None
-    assert result.command.entities[0].entity_id == "sensor.temperatur_schlafzimmer"
-    assert result.response_text == "18,1 Grad."
-    assert result.plan is None
+    for question in (
+        "Wie warm ist es oben im Schlafzimmer?",
+        "Wie warm ist es im Schlafzimmer oben?",
+        "Wie warm ist es im oberen Stock im Schlafzimmer?",
+        "Wie warm ist es im Schlafzimmer im oberen Stockwerk?",
+    ):
+        result = engine.match(question, entities)
+        assert result is not None, question
+        assert result.command.entities[0].entity_id == "sensor.temperatur_schlafzimmer"
+        assert result.response_text == "18,1 Grad."
+        assert result.plan is None
     for text in (
         "Wie warm ist es unten im Schlafzimmer?",
+        "Wie warm ist es im unteren Stock im Schlafzimmer?",
+        "Wie warm ist es oben im unteren Stock im Schlafzimmer?",
         "Wie warm ist es oben und unten im Schlafzimmer?",
         "Wie warm ist es oben und im Schlafzimmer?",
         "Wie warm ist es oben oder im Schlafzimmer?",
+        "Wie warm ist es oben sowie im Schlafzimmer?",
+        "Wie warm ist es im Schlafzimmer sowie oben?",
+        "Wie warm ist es oben beziehungsweise im Schlafzimmer?",
+        "Wie warm ist es im oberen Stock oder im Schlafzimmer?",
     ):
         assert engine.match(text, entities) is None
 
@@ -176,6 +187,11 @@ def test_room_temperature_requires_both_room_and_floor_to_match(engine):
     assert result is not None
     assert result.command.entities == (bedroom,)
     assert result.response_text == "18,1 Grad."
+
+    lower = engine.match("Wie warm ist es im Schlafzimmer im unteren Stock?", [*entities, elsewhere, downstairs])
+    assert lower is not None
+    assert lower.command.entities == (downstairs,)
+    assert lower.plan is None
 
 
 def test_battery_query_with_masculine_article(engine):
