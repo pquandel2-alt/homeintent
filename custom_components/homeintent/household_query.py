@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta
-from typing import Mapping, cast
+from typing import Literal, Mapping, cast
 
 from .device_result import DeviceControlResult
 from .device_health import battery_entities, format_battery_percentage, has_multiple_battery_thresholds
@@ -130,7 +130,7 @@ def _completion_target(key: str) -> str | None:
 WEAK_BATTERY_PERCENT = 20
 
 
-def _battery_limit(tokens: list[Word], text: str) -> float | None:
+def _battery_limit(tokens: list[Word], text: str) -> float | Literal["ambiguous"] | None:
     """"welche/zeige/gibt es … batterie(n) … unter|kleiner als|weniger als N prozent"."""
     cue = find(tokens, ("welche|zeige", "gibt es"))
     if cue is None:
@@ -152,6 +152,8 @@ def _battery_limit(tokens: list[Word], text: str) -> float | None:
         digits = threshold.removeprefix("-")
         if not digits.isdecimal() or len(digits) > 3:
             continue
+        if has_multiple_battery_thresholds(text[tokens[number].start:]):
+            return "ambiguous"
         following = tokens[number + 1]
         if following.key == "prozent":
             return int(threshold)
@@ -514,7 +516,7 @@ def match_household_query(
         return _read_only(". ".join(parts) + ".")
 
     battery_limit = _battery_limit(tokens, key)
-    if battery_limit is not None and has_multiple_battery_thresholds(key):
+    if battery_limit == "ambiguous":
         return _read_only("Bitte nenne genau eine Prozentschwelle für die Batterien.")
     if battery_limit is None and any(token.key in {"batterie", "batterien", "akku", "akkus"} for token in tokens) and has(
         tokens, "schwach|schwache|schwachen|leer|leere|leeren|niedrig|niedrige|niedrigen|knapp",

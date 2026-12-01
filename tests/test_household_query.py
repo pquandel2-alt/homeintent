@@ -318,7 +318,7 @@ def test_household_battery_query_reports_absent_sensors(question):
     assert result.response_text == "Ich sehe keinen freigegebenen Batteriesensor."
 
 
-@pytest.mark.parametrize("thresholds", ["20 Prozent oder 30 Prozent", "30,5 Prozent oder 20 %"])
+@pytest.mark.parametrize("thresholds", ["20 Prozent oder 30 Prozent", "30,5 Prozent oder 20 %", "20 oder 30 Prozent"])
 def test_household_battery_query_does_not_guess_between_two_thresholds(thresholds):
     sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", "10", device_class="battery")
     question = f"Welche Batterien sind unter {thresholds}?"
