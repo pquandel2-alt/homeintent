@@ -226,7 +226,7 @@ def test_unreachable_report(monkeypatch, tmp_path):
     assert sent.message == "Nicht erreichbar: Stehlampe"
 
 
-@pytest.mark.parametrize(("digits", "limit"), [("²⁰", None), ("٢٠", 20)])
+@pytest.mark.parametrize(("digits", "limit"), [("²⁰", None), ("٢٠", 20), pytest.param("9" * 400, None, id="overflow")])
 def test_battery_threshold_digits_for_queries_and_reports(digits, limit):
     from homeintent.device_health import answer_health_query, parse_health_report
 

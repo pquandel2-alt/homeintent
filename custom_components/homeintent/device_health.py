@@ -21,6 +21,7 @@ closed word classes, never sentences.
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 from typing import Sequence
@@ -102,7 +103,10 @@ def _threshold(words: list[str]) -> float | None:
         if word in {"unter", "weniger"} and index + 1 < len(words):
             follow = words[index + 1] if words[index + 1] != "als" else (words[index + 2] if index + 2 < len(words) else "")
             if follow.isdigit():
-                return float(follow) if follow.isdecimal() else None
+                if not follow.isdecimal():
+                    return None
+                threshold = float(follow)
+                return threshold if math.isfinite(threshold) else None
     return float(LOW_BATTERY_PERCENT)
 
 
