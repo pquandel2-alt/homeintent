@@ -667,6 +667,40 @@ def test_media_alias_accepts_type_in_spoken_alias_and_plays_it(monkeypatch, tmp_
     assert played.calls[-1][2]["media_id"] == "library://radio/90er"
 
 
+@pytest.mark.parametrize(
+    ("include_radio", "utterance", "expected_type"),
+    [
+        (False, "Spiele meinen Feierabend Sender im Wohnzimmer", None),
+        (True, "Spiele meinen Feierabend Sender im Wohnzimmer", "radio"),
+        (True, "Spiele meinen Feierabend im Wohnzimmer", "album"),
+    ],
+)
+def test_owned_media_alias_lookup_respects_spoken_type(
+    monkeypatch, include_radio, utterance, expected_type
+):
+    from homeintent.music_aliases import MediaAliasStore
+
+    request = parse_media_request(utterance)
+    assert request is not None
+    album = MediaAlias(
+        "Feierabend", "user", "mass-entry", "album", "Feierabend", "library://album/1", ""
+    )
+    radio = MediaAlias(
+        "Feierabend Sender", "user", "mass-entry", "radio", "Feierabend FM", "library://radio/2", ""
+    )
+    aliases = (album, radio) if include_radio else (album,)
+    store = object.__new__(MediaAliasStore)
+    monkeypatch.setattr(store, "async_list", AsyncMock(return_value=aliases))
+
+    result = asyncio.run(
+        store.async_find_owned(
+            " ".join(request.source_words), "user", media_type=request.media_type
+        )
+    )
+
+    assert result == {None: None, "album": album, "radio": radio}[expected_type]
+
+
 def test_media_alias_no_confirmation_no_write(monkeypatch, tmp_path):
     from _testhaus import HouseConversation
 

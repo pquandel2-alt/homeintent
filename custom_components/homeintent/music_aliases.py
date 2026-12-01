@@ -317,6 +317,7 @@ class MediaAliasStore:
             item for item in await self.async_list()
             if item.owner_user_id == owner_user_id
             and normalize_for_compare(item.alias) in wanted
+            and (media_type is None or item.media_type == media_type)
         ]
         if len(matches) > 1:
             raise ValueError("Der Medienalias ist im lokalen Speicher nicht eindeutig")
