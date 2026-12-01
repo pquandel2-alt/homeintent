@@ -1610,7 +1610,7 @@
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/device_health.py::_CLOCK_RE::9829b13a5f",
+   "id": "custom_components/homeintent/device_health.py::_CLOCK_RE::c328f472ff",
    "datei": "custom_components/homeintent/device_health.py",
    "bereich": "_CLOCK_RE",
    "klasse": "LEXICAL",

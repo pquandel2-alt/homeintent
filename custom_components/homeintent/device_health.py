@@ -265,7 +265,7 @@ _WEEKDAY_STEMS = {
     "samstag": "sat", "sonntag": "sun",
 }
 _WORKDAYS = ("mon", "tue", "wed", "thu", "fri")
-_CLOCK_RE = re.compile(r"\bum\s+(?P<hour>\d{1,2})(?:[:.](?P<minute>\d{2}))?\s*(?:uhr)?\b", re.IGNORECASE)
+_CLOCK_RE = re.compile(r"\bum\s+(?P<hour>\d+)(?:[:.](?P<minute>\d+))?\b(?![:.]\d)\s*(?:uhr)?", re.IGNORECASE)
 
 
 def _schedule(words: list[str]) -> tuple[tuple[str, ...], str] | None:
@@ -301,7 +301,11 @@ def parse_health_report(text: str) -> HealthReport | None:
     clocks = _CLOCK_RE.findall(normalize_clock_expressions(text))
     if len(clocks) > 1:
         return None
-    hour, minute = (int(clocks[0][0]), int(clocks[0][1] or 0)) if clocks else (None, 0)
+    hour_text, minute_text = clocks[0] if clocks else ("", "")
+    if len(hour_text) > 2 or (minute_text and len(minute_text) != 2):
+        return None
+    hour = int(hour_text) if hour_text else None
+    minute = int(minute_text or 0)
     if hour is not None and not (0 <= hour <= 23 and 0 <= minute <= 59):
         return None
     threshold = _threshold(words)
