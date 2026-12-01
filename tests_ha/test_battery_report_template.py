@@ -36,7 +36,9 @@ async def test_battery_report_reads_valid_live_percentages(hass: HomeAssistant) 
     for battery in batteries:
         hass.states.async_set(battery.entity_id, readings[battery.friendly_name])
 
-    assert template.async_render() == "Batterien unter 120 %: Leer (0 %), Voll (100 %)"
+    assert template.async_render() == (
+        "Batterien unter 120 %: Leer (0 %), Voll (100 %). 5 Batterien ohne gültigen Messwert."
+    )
 
 
 @pytest.mark.parametrize("threshold", ["20", "19,500001"])
@@ -70,3 +72,24 @@ async def test_battery_report_sorts_by_current_reading(hass: HomeAssistant) -> N
 
     hass.states.async_set(door.entity_id, "8")
     assert template.async_render() == "Batterien unter 20 %: Türakku (8 %), Fensterakku (9,5 %)"
+
+
+async def test_battery_report_discloses_partial_readings(hass: HomeAssistant) -> None:
+    report = parse_health_report("Sag mir sonntags um 10 Uhr, welche Batterien unter 20 Prozent liegen.")
+    assert report is not None
+    door = EntitySnapshot("sensor.tuerakku", "Türakku", "sensor", "9", device_class="battery")
+    window = EntitySnapshot("sensor.fensterakku", "Fensterakku", "sensor", "101", device_class="battery")
+    message = report_message(report, [door, window])
+    assert message is not None
+    preview, source = message
+    template = Template(source, hass)
+    hass.states.async_set(door.entity_id, door.state)
+    hass.states.async_set(window.entity_id, window.state)
+
+    assert preview == "Batterien unter 20 %: Türakku (9 %). 1 Batterie ohne gültigen Messwert."
+    assert template.async_render() == preview
+
+    hass.states.async_set(door.entity_id, "20")
+    assert template.async_render() == (
+        "Keine Batterie mit gültigem Messwert liegt unter 20 %. 1 Batterie ohne gültigen Messwert."
+    )

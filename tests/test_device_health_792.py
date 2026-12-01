@@ -187,7 +187,7 @@ def test_battery_report_skips_out_of_range_values_in_preview_and_template():
     message = report_message(report, batteries)
     assert message is not None
     preview, template = message
-    expected = f"Batterien unter 120 %: {empty.friendly_name} (0 %), {full.friendly_name} (100 %)"
+    expected = f"Batterien unter 120 %: {empty.friendly_name} (0 %), {full.friendly_name} (100 %). 1 Batterie ohne gültigen Messwert."
     assert preview == expected
     assert render_message(template, World({battery.entity_id: battery.state for battery in batteries})) == expected
 

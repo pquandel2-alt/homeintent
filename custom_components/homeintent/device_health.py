@@ -295,9 +295,11 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
         limit = threshold_literal.removesuffix(".0").replace(".", ",")
         missing = "Keine Batterie meldet gerade einen Wert."
         none_low = f"Keine Batterie liegt unter {limit} %."
+        none_low_partial = f"Keine Batterie mit gültigem Messwert liegt unter {limit} %."
+        missing_suffix = " ohne gültigen Messwert."
         names = json.dumps({entity.entity_id: entity.friendly_name for entity in members}, ensure_ascii=False)
         template = (
-            "{% set ns = namespace(items=[], readable=false) %}"
+            "{% set ns = namespace(items=[], readable=false, missing=0) %}"
             "{% for entity, name in " + names + ".items() %}"
             "{% set value = states(entity) | float(-1) %}"
             "{% if 0 <= value <= 100 %}"
@@ -305,17 +307,23 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
             "{% if value < " + threshold_literal + " %}"
             "{% set spoken_value = (value | int) if value == (value | int) else (value | string | replace('.', ',')) %}"
             "{% set ns.items = ns.items + [(value, name ~ ' (' ~ spoken_value ~ ' %)')] %}"
-            "{% endif %}{% endif %}{% endfor %}"
+            "{% endif %}{% else %}{% set ns.missing = ns.missing + 1 %}{% endif %}{% endfor %}"
             "{{ ('Batterien unter " + limit + " %: ' ~ ns.items | sort(attribute=0) "
             "| map(attribute=1) | join(', ')) if ns.items "
-            "else '" + none_low + "' if ns.readable else '" + missing + "' }}"
+            "else '" + missing + "' if not ns.readable "
+            "else '" + none_low_partial + "' if ns.missing else '" + none_low + "' }}"
+            "{% if ns.readable and ns.missing %}"
+            "{{ '. ' if ns.items else ' ' }}{{ ns.missing }} Batterie{{ 'n' if ns.missing > 1 else '' }}"
+            + missing_suffix + "{% endif %}"
         )
         # The spoken form is what the report would say right now (7.9.3 A5).
         readable = False
+        missing_count = 0
         low: list[tuple[float, str]] = []
         for entity in members:
             value = battery_percentage(entity)
             if value is None:
+                missing_count += 1
                 continue
             readable = True
             if value < report.threshold:
@@ -324,8 +332,12 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
         low.sort(key=lambda item: item[0])
         spoken = (
             f"Batterien unter {limit} %: " + ", ".join(label for _, label in low)
-            if low else (none_low if readable else missing)
+            if low else (none_low_partial if missing_count else none_low) if readable else missing
         )
+        if readable and missing_count:
+            separator = ". " if low else " "
+            noun = "Batterien" if missing_count > 1 else "Batterie"
+            spoken += f"{separator}{missing_count} {noun}{missing_suffix}"
         return spoken, template
     members = device_entities(entities)
     if not members:
