@@ -42,10 +42,11 @@ async def test_battery_report_reads_valid_live_percentages(hass: HomeAssistant) 
 
 
 @pytest.mark.parametrize("threshold", ["20", "19,500001"])
-async def test_battery_report_preserves_fractional_readings(hass: HomeAssistant, threshold: str) -> None:
+@pytest.mark.parametrize("reading", ["19.5", "19,5"])
+async def test_battery_report_preserves_fractional_readings(hass: HomeAssistant, threshold: str, reading: str) -> None:
     report = parse_health_report(f"Sag mir sonntags um 10 Uhr, welche Batterien unter {threshold} Prozent liegen.")
     assert report is not None
-    battery = EntitySnapshot("sensor.tuerakku", "Türakku", "sensor", "19.5", device_class="battery")
+    battery = EntitySnapshot("sensor.tuerakku", "Türakku", "sensor", reading, device_class="battery")
     message = report_message(report, [battery])
     assert message is not None
     preview, source = message

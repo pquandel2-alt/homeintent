@@ -109,7 +109,7 @@ def device_entities(entities: Sequence[EntitySnapshot]) -> list[EntitySnapshot]:
 
 def battery_percentage(entity: EntitySnapshot) -> float | None:
     try:
-        value = float(entity.state)
+        value = float(str(entity.state).replace(",", "."))
     except (TypeError, ValueError):
         return None
     return value if 0 <= value <= 100 else None
@@ -323,7 +323,7 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
         template = (
             "{% set ns = namespace(items=[], readable=false, missing=0) %}"
             "{% for entity, name in " + names + ".items() %}"
-            "{% set value = states(entity) | float(-1) %}"
+            "{% set value = states(entity) | replace(',', '.') | float(-1) %}"
             "{% if 0 <= value <= 100 %}"
             "{% set ns.readable = true %}"
             "{% if value < " + threshold_literal + " %}"
