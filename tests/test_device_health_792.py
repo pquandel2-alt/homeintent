@@ -224,3 +224,18 @@ def test_unreachable_report(monkeypatch, tmp_path):
     states["light.stehlampe"] = "unavailable"
     [sent] = run(automation["actions"], World(states))
     assert sent.message == "Nicht erreichbar: Stehlampe"
+
+
+@pytest.mark.parametrize(("digits", "limit"), [("²⁰", None), ("٢٠", 20)])
+def test_battery_threshold_digits_for_queries_and_reports(digits, limit):
+    from homeintent.device_health import answer_health_query, parse_health_report
+
+    clause = f"welche Batterien unter {digits} Prozent liegen"
+    answer = answer_health_query(f"Zeig {clause}", house_entities())
+    report = parse_health_report(f"Sag mir sonntags um 10 Uhr, {clause}.")
+
+    if limit is None:
+        assert answer is None and report is None
+    else:
+        assert answer is not None and answer.startswith(f"Unter {limit} %")
+        assert report is not None and report.threshold == limit

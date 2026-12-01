@@ -96,27 +96,27 @@ def _german_list(values: Sequence[str]) -> str:
     return ", ".join(values[:-1]) + " und " + values[-1]
 
 
-def _threshold(words: list[str]) -> float:
+def _threshold(words: list[str]) -> float | None:
     """"unter 30 Prozent" in the question, else the default."""
     for index, word in enumerate(words[:-1]):
         if word in {"unter", "weniger"} and index + 1 < len(words):
             follow = words[index + 1] if words[index + 1] != "als" else (words[index + 2] if index + 2 < len(words) else "")
             if follow.isdigit():
-                return float(follow)
+                return float(follow) if follow.isdecimal() else None
     return float(LOW_BATTERY_PERCENT)
 
 
 def _has_limit(words: list[str]) -> bool:
-    return _threshold(words) != float(LOW_BATTERY_PERCENT) or any(
-        word in {"unter", "weniger"} for word in words
-    )
+    return any(word in {"unter", "weniger"} for word in words)
 
 
-def _battery_answer(words: list[str], entities: Sequence[EntitySnapshot]) -> str:
+def _battery_answer(words: list[str], entities: Sequence[EntitySnapshot]) -> str | None:
+    limit = _threshold(words)
+    if limit is None:
+        return None
     batteries = battery_entities(entities)
     if not batteries:
         return "Ich sehe keinen Batteriesensor. Batteriestände kann ich nur über freigegebene Batteriesensoren nennen."
-    limit = _threshold(words)
     readable = [(entity, value) for entity in batteries if (value := battery_percentage(entity)) is not None]
     low = sorted(((entity, value) for entity, value in readable if value < limit), key=lambda item: item[1])
     unknown = [entity.friendly_name for entity in batteries if battery_percentage(entity) is None]
@@ -242,7 +242,10 @@ def parse_health_report(text: str) -> HealthReport | None:
     minute = int(clock.group("minute") or 0) if clock is not None else 0
     if hour is not None and not (0 <= hour <= 23 and 0 <= minute <= 59):
         return None
-    return HealthReport(kind, _threshold(words), schedule[0], hour, minute, schedule[1])
+    threshold = _threshold(words)
+    if threshold is None:
+        return None
+    return HealthReport(kind, threshold, schedule[0], hour, minute, schedule[1])
 
 
 def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> tuple[str, str] | None:
