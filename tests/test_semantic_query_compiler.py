@@ -370,3 +370,12 @@ def test_battery_comparison_does_not_read_suffix_of_invalid_threshold(threshold)
     question = f"Welche Batterien liegen unter {threshold} Prozent?"
 
     assert SemanticQueryCompiler.compile(question, [sensor]) is None
+
+
+@pytest.mark.parametrize("noun", ["Batterien", "Akkus", "Batteriestände", "Akkustände"])
+def test_semantic_battery_comparison_recognizes_synonyms(noun):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", "75", device_class="battery")
+    result = SemanticQueryCompiler.compile(f"Welche {noun} liegen über 70 Prozent?", [sensor])
+
+    assert result is not None
+    assert result.resolved_entities == [sensor]

@@ -167,7 +167,10 @@ PROPERTY_ENTRIES = (
         "humidity",
         (r"luftfeuchtigkeit\w*", r"feuchtigkeit\w*", r"feucht\w*"),
     ),
-    CatalogueEntry("battery", (r"batteriestand", r"batterie", r"batterien")),
+    CatalogueEntry(
+        "battery",
+        (r"batterie(?:n|stand|st(?:ä|ae)nde)?", r"akku(?:s|stand|st(?:ä|ae)nde)?"),
+    ),
     CatalogueEntry("power", (r"leistung", r"strom(?:aufnahme)?")),
     CatalogueEntry(
         "energy", (r"stromverbrauch", r"energieverbrauch", r"energie")
