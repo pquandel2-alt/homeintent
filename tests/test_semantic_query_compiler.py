@@ -188,3 +188,26 @@ def test_coordinated_query_locations_are_one_read_only_union(engine, sentence):
 
 def test_or_connected_locations_remain_ambiguous(engine):
     assert engine.match("Sind in Küche oder Büro Fenster offen?", WINDOWS) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "valid", "invalid"),
+    [
+        ("Welche Batterien sind unter 20 Prozent?", "0", "-1"),
+        ("Welche Batterien liegen über 90 Prozent?", "100", "101"),
+        ("Welche Batterien liegen über 90 Prozent?", "95", "inf"),
+    ],
+)
+def test_battery_comparison_only_matches_valid_percentages(engine, question, valid, invalid):
+    valid_sensor = EntitySnapshot("sensor.valid_battery", "Türakku", "sensor", valid, device_class="battery")
+    invalid_sensor = EntitySnapshot("sensor.invalid_battery", "Fensterakku", "sensor", invalid, device_class="battery")
+
+    for sensors in ([valid_sensor, invalid_sensor], [invalid_sensor, valid_sensor]):
+        result = SemanticQueryCompiler.compile(question, sensors)
+
+        assert result is not None
+        assert result.resolved_entities == [valid_sensor]
+
+        answer = engine.match(question, sensors)
+        assert answer is not None and answer.plan is None
+        assert answer.command.entities == (valid_sensor,)

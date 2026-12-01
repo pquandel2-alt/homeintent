@@ -17,6 +17,7 @@ import re
 from dataclasses import dataclass, replace
 
 from ..areas import AreaSnapshot
+from ..device_health import battery_percentage
 from ..entities import (
     EntityIndex,
     EntitySnapshot,
@@ -605,10 +606,9 @@ def _compile_comparison_query(
         return None
 
     def current_value(entity: EntitySnapshot) -> float | None:
+        if domain == "sensor":
+            return battery_percentage(entity)
         raw = (
-            entity.state
-            if domain == "sensor"
-            else
             entity.attributes.get("current_temperature")
             if domain == "climate"
             else entity.attributes.get("current_position")
