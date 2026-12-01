@@ -235,3 +235,12 @@ def test_household_battery_threshold_requires_decimal_digits(threshold, expected
     else:
         assert result is not None and result.plan is None
         assert result.response_text == expected
+
+
+@pytest.mark.parametrize("state", ["NaN", "101", "unavailable"])
+def test_household_battery_query_reports_when_all_readings_are_invalid(state):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", state, device_class="battery")
+    result = match_household_query("Welche Batterien sind unter 20 Prozent?", [sensor], NOW)
+
+    assert result is not None and result.plan is None
+    assert result.response_text == "Keine der erfassten Batterien meldet gerade einen gültigen Wert."

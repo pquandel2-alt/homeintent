@@ -501,11 +501,16 @@ def match_household_query(
         battery_limit = WEAK_BATTERY_PERCENT
     if battery_limit is not None:
         limit = battery_limit
-        matches = [
-            (entity, value) for entity in entities
-            if entity.domain == "sensor" and entity.device_class == "battery"
-            and (value := _numeric_state(entity)) is not None and 0 <= value <= 100 and value < limit
+        batteries = [
+            entity for entity in entities if entity.domain == "sensor" and entity.device_class == "battery"
         ]
+        readings = [
+            (entity, value) for entity in batteries
+            if (value := _numeric_state(entity)) is not None and 0 <= value <= 100
+        ]
+        if batteries and not readings:
+            return _read_only("Keine der erfassten Batterien meldet gerade einen gültigen Wert.")
+        matches = [(entity, value) for entity, value in readings if value < limit]
         if not matches:
             return _read_only(f"Keine bekannte Batterie liegt unter {limit} Prozent.")
         return _read_only(
