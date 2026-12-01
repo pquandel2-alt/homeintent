@@ -298,7 +298,7 @@ def parse_health_report(text: str) -> HealthReport | None:
         kind = "unavailable"
     else:
         return None
-    clocks = _CLOCK_RE.findall(normalize_clock_expressions(text))
+    clocks = _CLOCK_RE.findall(normalize_clock_expressions(text, normalize_whole_hours=True))
     if len(clocks) > 1:
         return None
     hour_text, minute_text = clocks[0] if clocks else ("", "")

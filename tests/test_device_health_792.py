@@ -347,24 +347,29 @@ def test_battery_report_explains_absent_sensors_before_asking_for_schedule(monke
     assert house.automations() == []
 
 
-@pytest.mark.parametrize("clock", ["7:30 Uhr", "sieben Uhr dreißig"])
-def test_battery_report_accepts_spoken_clock_time(monkeypatch, tmp_path, clock):
+@pytest.mark.parametrize(("clock", "minute"), [("7:30 Uhr", 30), ("sieben Uhr dreißig", 30), ("sieben Uhr", 0)])
+def test_battery_report_accepts_spoken_clock_time(monkeypatch, tmp_path, clock, minute):
     from homeintent.device_health import parse_health_report
 
     house = _house(monkeypatch, tmp_path)
     request = f"Sag mir sonntags um {clock}, welche Batterien unter 20 Prozent liegen."
     report = parse_health_report(request)
     assert report is not None
-    assert (report.hour, report.minute) == (7, 30)
+    assert (report.hour, report.minute) == (7, minute)
 
     turn = house.say(request)
 
-    assert "07:30 Uhr" in turn.speech
+    assert f"07:{minute:02d} Uhr" in turn.speech
     assert offers_setup(turn.speech)
     assert house.automations() == []
 
 
-@pytest.mark.parametrize("times", ["um 7 Uhr oder um 8 Uhr", "um acht Uhr dreißig oder um halb acht"])
+@pytest.mark.parametrize("times", [
+    "um 7 Uhr oder um 8 Uhr",
+    "um acht Uhr dreißig oder um halb acht",
+    "um sieben Uhr oder um 8 Uhr",
+    "um sieben Uhr oder um acht Uhr",
+])
 def test_battery_report_does_not_choose_between_two_times(times):
     from homeintent.device_health import parse_health_report
 

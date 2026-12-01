@@ -60,7 +60,7 @@ def _digit_clock(word: str) -> tuple[int, int] | None:
     return None
 
 
-def _read(words: list[str], start: int) -> tuple[int, int, int] | None:
+def _read(words: list[str], start: int, *, normalize_whole_hours: bool) -> tuple[int, int, int] | None:
     """Read one clock expression at ``start``: (hour, minute, token count)."""
     index = start
     offset = 0
@@ -118,13 +118,13 @@ def _read(words: list[str], start: int) -> tuple[int, int, int] | None:
         duration = index + 1 < len(words) and words[index + 1] in _UNITS
         if spoken is not None and not duration:
             minute, index = spoken, index + 1
-    if minute == 0:
-        return None  # "um sieben Uhr" is already understood everywhere
+    if minute == 0 and not (normalize_whole_hours and anchor in _HOURS):
+        return None
     return hour, minute, index - start
 
 
-def normalize_clock_expressions(text: str) -> str:
-    """Rewrite spoken clock times after a time preposition to ``H:MM``."""
+def normalize_clock_expressions(text: str, *, normalize_whole_hours: bool = False) -> str:
+    """Rewrite spoken clock times to ``H:MM``, optionally including whole-hour words."""
     if not text:
         return text
     raw = text.split(" ")
@@ -135,7 +135,7 @@ def normalize_clock_expressions(text: str) -> str:
     while index < len(raw):
         output.append(raw[index])
         if words[index] in _PREPOSITIONS and index + 1 < len(raw):
-            reading = _read(words, index + 1)
+            reading = _read(words, index + 1, normalize_whole_hours=normalize_whole_hours)
             if reading is not None:
                 hour, minute, count = reading
                 end = index + 1 + count
