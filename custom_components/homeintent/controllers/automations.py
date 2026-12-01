@@ -1034,6 +1034,11 @@ class AutomationController:
         report = parse_health_report(user_input.text)
         if report is None:
             return None
+        message = report_message(report, entities)
+        if message is None:
+            what = "keinen freigegebenen Batteriesensor" if report.kind == "battery" else "kein freigegebenes Gerät"
+            response.async_set_speech(f"Ich sehe {what}. Einen Bericht darüber kann ich nicht einrichten.")
+            return conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id)
         if report.hour is None:
             question = "Um wie viel Uhr soll ich dir den Bericht schicken? Sag zum Beispiel: „um 10 Uhr“."
             self._runtime.dialog_manager.create(
@@ -1046,11 +1051,6 @@ class AutomationController:
                 payload=PartRequest(MissingPart.CLOCK, question, original_text=user_input.text),
             )
             response.async_set_speech(question)
-            return conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id)
-        message = report_message(report, entities)
-        if message is None:
-            what = "Batteriesensor" if report.kind == "battery" else "freigegebenes Gerät"
-            response.async_set_speech(f"Ich sehe kein {what}; einen Bericht darüber kann ich nicht einrichten.")
             return conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id)
         conditions = (
             (ConditionNode(condition=ConditionModel(type=ConditionType.WEEKDAY, weekdays=report.weekdays)),)

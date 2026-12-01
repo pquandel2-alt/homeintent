@@ -333,3 +333,15 @@ def test_device_health_does_not_replace_unparsed_threshold_with_default(threshol
     clause = f"welche Batterien unter {threshold} liegen"
     assert answer_health_query(f"Zeig {clause}", house_entities()) is None
     assert parse_health_report(f"Sag mir sonntags um 10 Uhr, {clause}.") is None
+
+
+@pytest.mark.parametrize("schedule", ["jeden Sonntag", "jeden Sonntag um 10 Uhr"])
+def test_battery_report_explains_absent_sensors_before_asking_for_schedule(monkeypatch, tmp_path, schedule):
+    entities = [entity for entity in house_entities() if entity.device_class != "battery"]
+    house = _house(monkeypatch, tmp_path, entities)
+
+    turn = house.say(f"Sag mir {schedule}, welche Batterien unter 20 Prozent liegen.")
+
+    assert "keinen freigegebenen Batteriesensor" in turn.speech
+    assert "Um wie viel Uhr" not in turn.speech
+    assert house.automations() == []
