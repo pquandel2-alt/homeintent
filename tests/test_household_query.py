@@ -328,3 +328,17 @@ def test_household_battery_query_does_not_guess_between_two_thresholds(threshold
 
     assert result is not None and result.plan is None
     assert result.response_text == "Bitte nenne genau eine Prozentschwelle für die Batterien."
+
+
+@pytest.mark.parametrize(("question", "expected"), [
+    ("Gibt es schwache Batterien?", "Unter 20 Prozent: Türakku mit 19,5 Prozent."),
+    ("Gibt es Probleme im Haus?", "Schwache Batterien: Türakku (19,5 Prozent)."),
+])
+def test_household_battery_answers_exclude_readings_at_default_threshold(question, expected):
+    low = EntitySnapshot("sensor.low", "Türakku", "sensor", "19.5", device_class="battery")
+    equal = EntitySnapshot("sensor.equal", "Fensterakku", "sensor", "20", device_class="battery")
+
+    result = match_household_query(question, [equal, low], NOW)
+
+    assert result is not None and result.plan is None
+    assert result.response_text == expected

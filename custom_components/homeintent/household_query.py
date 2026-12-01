@@ -8,6 +8,7 @@ from typing import Literal, Mapping, cast
 
 from .device_result import DeviceControlResult
 from .device_health import (
+    LOW_BATTERY_PERCENT,
     battery_entities,
     battery_percentage,
     format_battery_percentage,
@@ -130,9 +131,6 @@ def _completion_target(key: str) -> str | None:
             return None
         return key[tokens[start].start:tokens[-2].end]
     return None
-
-
-WEAK_BATTERY_PERCENT = 20
 
 
 def _battery_limit(tokens: list[Word], text: str) -> float | Literal["ambiguous"] | None:
@@ -501,7 +499,7 @@ def match_household_query(
         for entity in battery_entities(entities):
             value = battery_percentage(entity)
             if value is not None:
-                if value < WEAK_BATTERY_PERCENT:
+                if value < LOW_BATTERY_PERCENT:
                     weak_batteries.append((value, entity.friendly_name))
             elif normalize_for_compare(entity.state) not in {"unknown", "unavailable"}:
                 invalid_batteries.append(entity.friendly_name)
@@ -528,7 +526,7 @@ def match_household_query(
     ):
         # "Welche Batterien sind fast leer?", "Gibt es schwache Batterien?":
         # the documented weak-battery threshold of the problem overview (7.6.0).
-        battery_limit = WEAK_BATTERY_PERCENT
+        battery_limit = LOW_BATTERY_PERCENT
     if battery_limit is not None:
         limit = battery_limit
         limit_text = str(limit).removesuffix(".0").replace(".", ",")
