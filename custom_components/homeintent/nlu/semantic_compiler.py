@@ -570,7 +570,10 @@ def _compile_comparison_query(
     if not domains and re.search(r"\b(?:räume?|heizungen?|thermostate?)\b", text, re.I):
         domains = {"climate"}
     if "battery" in properties:
-        threshold_match = re.search(r"(?<!\w)[−-]?\d+(?:[,.]\d+)?\s*(?=prozent\b|%)", text, re.I)
+        thresholds = list(re.finditer(r"(?<!\w)[−-]?\d+(?:[,.]\d+)?\s*(?=prozent\b|%)", text, re.I))
+        if len(thresholds) != 1:
+            return None
+        threshold_match = thresholds[0]
     else:
         threshold_match = re.search(r"(?<!\w)[−-]?\d+(?:[,.]\d+)?\b", text)
     if len(comparators) != 1 or len(domains) != 1 or threshold_match is None:
