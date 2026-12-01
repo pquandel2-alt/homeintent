@@ -219,8 +219,13 @@ def test_weekly_report_distinguishes_missing_battery_readings(monkeypatch, tmp_p
 
     _, [(_, data)], _ = _send(house, report_id, now, entities=entities)
 
-    assert "keine gültigen Batteriewerte" in data["message"]
-    assert "Keine Batterie meldet gerade einen Wert" in house.say("Zeig mir den Haus-Bericht.").speech
+    detail = house.say("Zeig mir den Haus-Bericht.").speech
+    if include_batteries:
+        assert "keine gültigen Batteriewerte" in data["message"]
+        assert "Keine Batterie meldet gerade einen gültigen Wert" in detail
+    else:
+        assert "keine freigegebenen Batteriesensoren" in data["message"]
+        assert "Keine freigegebenen Batteriesensoren gefunden" in detail
 
 
 def test_unknown_report_id_sends_nothing(monkeypatch, tmp_path, now):

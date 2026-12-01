@@ -249,9 +249,12 @@ def render_weekly(facts: WeeklyFacts) -> tuple[str, str]:
         full.append("Schwache Batterien: " + ", ".join(
             f"{name} ({format_battery_percentage(value)} %)" for name, value in facts.batteries
         ))
+    elif facts.battery_readings_missing and not facts.batteries_without_reading:
+        short.append("keine freigegebenen Batteriesensoren")
+        full.append("Keine freigegebenen Batteriesensoren gefunden")
     elif facts.battery_readings_missing:
         short.append("keine gültigen Batteriewerte")
-        full.append("Keine Batterie meldet gerade einen Wert")
+        full.append("Keine Batterie meldet gerade einen gültigen Wert")
     elif facts.batteries_without_reading:
         full.append("Keine Batterie mit gültigem Messwert ist schwach")
     else:
