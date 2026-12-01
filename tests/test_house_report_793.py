@@ -314,3 +314,18 @@ def test_arrival_without_known_person_is_honest(monkeypatch, tmp_path, now):
     house = HouseConversation(monkeypatch, options=PUSH_OPTIONS)
     speech = house.say("Schick mir beim Nachhausekommen eine Zusammenfassung.").speech
     assert "welche Person du bist" in speech and house.automations() == []
+
+
+def test_weekly_report_keeps_fractional_battery_readings(monkeypatch, tmp_path, now):
+    house = _house(monkeypatch, tmp_path)
+    house.say("Schick mir jeden Sonntag um 18 Uhr einen Haus-Bericht.")
+    house.say("Ja.")
+    report_id = house.automations()[0]["actions"][0]["data"]["report_id"]
+    entities = [
+        replace(entity, state="19.999") if entity.device_class == "battery" else entity
+        for entity in house_entities()
+    ]
+
+    _, [(_, data)], _ = _send(house, report_id, now, entities=entities)
+    assert "schwache Batterien" in data["message"]
+    assert "(19,999 %)" in house.say("Zeig mir den Haus-Bericht.").speech

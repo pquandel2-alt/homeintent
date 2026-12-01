@@ -34,6 +34,7 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Any, Mapping, Sequence
 
+from .device_health import format_battery_percentage
 from .entities import EntitySnapshot, normalize_for_compare
 
 __all__ = (
@@ -244,7 +245,9 @@ def render_weekly(facts: WeeklyFacts) -> tuple[str, str]:
     full: list[str] = []
     if facts.batteries:
         short.append(f"{len(facts.batteries)} schwache Batterie{'n' if len(facts.batteries) > 1 else ''}")
-        full.append("Schwache Batterien: " + ", ".join(f"{name} ({round(value)} %)" for name, value in facts.batteries))
+        full.append("Schwache Batterien: " + ", ".join(
+            f"{name} ({format_battery_percentage(value)} %)" for name, value in facts.batteries
+        ))
     elif facts.battery_readings_missing:
         short.append("keine gültigen Batteriewerte")
         full.append("Keine Batterie meldet gerade einen Wert")

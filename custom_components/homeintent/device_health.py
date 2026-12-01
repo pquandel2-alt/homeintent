@@ -111,6 +111,11 @@ def battery_percentage(entity: EntitySnapshot) -> float | None:
     return value if 0 <= value <= 100 else None
 
 
+def format_battery_percentage(value: float) -> str:
+    """Render a validated measurement without rounding it across a threshold."""
+    return str(int(value)) if value == int(value) else str(value).replace(".", ",")
+
+
 def _german_list(values: Sequence[str]) -> str:
     if len(values) <= 1:
         return "".join(values)
@@ -313,7 +318,7 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
                 continue
             readable = True
             if value < report.threshold:
-                spoken_value = str(int(value)) if value.is_integer() else str(value).replace(".", ",")
+                spoken_value = format_battery_percentage(value)
                 low.append(f"{entity.friendly_name} ({spoken_value} %)")
         spoken = f"Batterien unter {limit} %: " + ", ".join(low) if low else (none_low if readable else missing)
         return spoken, template
