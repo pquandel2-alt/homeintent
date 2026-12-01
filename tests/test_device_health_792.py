@@ -366,6 +366,8 @@ def test_battery_report_accepts_spoken_clock_time(monkeypatch, tmp_path, clock, 
 
 @pytest.mark.parametrize("times", [
     "um 7 Uhr oder um 8 Uhr",
+    "um 7 oder 8 Uhr",
+    "um 7:30 und 8:30",
     "um acht Uhr dreißig oder um halb acht",
     "um sieben Uhr oder um 8 Uhr",
     "um sieben Uhr oder um acht Uhr",
