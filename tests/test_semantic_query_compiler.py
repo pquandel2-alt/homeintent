@@ -236,14 +236,26 @@ def test_battery_comparison_rejects_an_overflowing_threshold(engine):
     assert "inf Prozent" not in feedback
 
 
-def test_battery_comparison_feedback_reports_partial_measurements(engine):
+def test_battery_comparison_feedback_reports_partial_measurements(engine, monkeypatch):
+    from homeintent.nlu import semantic_compiler
+
     valid = EntitySnapshot("sensor.valid", "Türakku", "sensor", "75", device_class="battery")
     missing = EntitySnapshot("sensor.missing", "Fensterakku", "sensor", "unavailable", device_class="battery")
     question = "Welche Batterien liegen über 90 Prozent?"
+    calls = []
+    read_percentage = semantic_compiler.battery_percentage
+
+    def track_read(entity):
+        calls.append(entity.entity_id)
+        return read_percentage(entity)
+
+    monkeypatch.setattr(semantic_compiler, "battery_percentage", track_read)
 
     for sensors in ([valid, missing], [missing, valid]):
         assert engine.match(question, sensors) is None
+        calls.clear()
         assert engine.failure_feedback(question, sensors) == (
             "Gerade liegen keine Batterien mit gültigem Messwert über 90 Prozent. "
             "Für andere Batterien fehlen gültige Werte."
         )
+        assert sorted(calls) == [missing.entity_id, valid.entity_id]

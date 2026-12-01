@@ -626,10 +626,14 @@ def _compile_comparison_query(
             return None
         return value / 255 * 100 if domain == "light" else value
 
-    matches = [
-        entity for entity in candidates
-        if (value := current_value(entity)) is not None and predicate(value)
-    ]
+    matches: list[EntitySnapshot] = []
+    unreadable_count = 0
+    for entity in candidates:
+        value = current_value(entity)
+        if value is None:
+            unreadable_count += 1
+        elif predicate(value):
+            matches.append(entity)
     if not matches:
         if not candidates or not empty_answer:
             return None
@@ -640,10 +644,7 @@ def _compile_comparison_query(
         }[comparator]
         unit = "Grad" if has_temperature else "Prozent"
         spoken = f"{threshold:g}".replace(".", ",")
-        missing_readings = (
-            sum(battery_percentage(entity) is None for entity in candidates)
-            if domain == "sensor" else 0
-        )
+        missing_readings = unreadable_count if domain == "sensor" else 0
         if missing_readings:
             noun = "Batterien mit gültigem Messwert"
         if missing_readings == len(candidates):
