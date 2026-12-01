@@ -1,10 +1,17 @@
+from dataclasses import replace
+
+import pytest
+
+from _testhaus import house_entities
 from homeintent.entities import EntitySnapshot
 from homeintent.nlu.language_frontend import analyse_language
 from homeintent.nlu.parser import ClarificationRequest, ParseResult
+from homeintent.nlu.semantic_compiler import SemanticQueryCompiler
 from homeintent.nlu.semantic_interpreter import SemanticInterpreter
 from homeintent.nlu.understanding import EvidenceKind, EvidencePolarity
 from homeintent.nlu.semantic_graph import SemanticNodeKind
 from homeintent.nlu.evidence import EVIDENCE_WEIGHTS, explain_candidate
+from homeintent.world_model import build_world_model
 
 
 ENTITIES = [
@@ -183,6 +190,30 @@ def test_measurement_query_compiles_from_property_and_location_in_free_order():
     assert any(candidate.complete for candidate in result.candidates)
 
 
+@pytest.mark.parametrize("indexed", [False, True], ids=["snapshot", "registry-index"])
+def test_named_battery_measurement_respects_the_spoken_floor(engine, indexed):
+    entities = house_entities()
+    target = next(entity for entity in entities if entity.entity_id == "sensor.batterie_rauchmelder_oben")
+    elsewhere = replace(target, entity_id="sensor.batterie_rauchmelder_unten", floor_id="erdgeschoss")
+    question = "Wie ist der Batteriestand vom Rauchmelder oben?"
+
+    def compile_query(snapshots):
+        world = build_world_model(snapshots, []) if indexed else None
+        return SemanticQueryCompiler.compile(question, snapshots, world)
+
+    result = compile_query([*entities, elsewhere])
+    assert result is not None
+    assert result.frame.intent == "HassGetState"
+    assert result.resolved_entities == [target]
+
+    wrong_floor = [entity for entity in entities if entity != target] + [elsewhere]
+    assert compile_query(wrong_floor) is None
+    assert engine.match(question, wrong_floor) is None
+
+    duplicate = replace(target, entity_id="sensor.batterie_rauchmelder_oben_zwei")
+    assert compile_query([duplicate, *entities]) is None
+
+
 def test_verb_state_query_is_a_grounded_read_only_semantic_result():
     document = analyse_language("Spielt das Radio Wohnzimmer?", MEDIA_ENTITIES)
 
@@ -252,3 +283,28 @@ def test_candidate_score_has_central_grounding_and_capability_explanation():
     assert EVIDENCE_WEIGHTS[EvidenceKind.ENTITY] > EVIDENCE_WEIGHTS[EvidenceKind.LEXICON]
     assert explanation[0].endswith(f"{candidate.score:.1f}")
     assert any("exact grounded target" in line for line in explanation)
+
+
+@pytest.mark.parametrize("indexed", [False, True], ids=["snapshot", "registry-index"])
+def test_relative_floor_does_not_rank_names_within_that_floor(engine, indexed):
+    entities = house_entities()
+    target = next(entity for entity in entities if entity.entity_id == "sensor.batterie_rauchmelder_oben")
+    plain = replace(target, entity_id="sensor.batterie_rauchmelder", friendly_name="Batterie Rauchmelder", aliases=())
+    with_floor = replace(target, friendly_name="Batterie Rauchmelder oben", aliases=())
+    others = [entity for entity in entities if entity.entity_id != target.entity_id]
+    question = "Wie ist der Batteriestand vom Rauchmelder oben?"
+
+    snapshots = [*others, plain]
+    world = build_world_model(snapshots, []) if indexed else None
+    result = SemanticQueryCompiler.compile(question, snapshots, world)
+    assert result is not None
+    assert result.resolved_entities == [plain]
+    answer = engine.match(question, snapshots)
+    assert answer is not None and answer.plan is None
+    assert answer.command.entities == (plain,)
+
+    for candidates in ([plain, with_floor], [with_floor, plain]):
+        snapshots = [*others, *candidates]
+        world = build_world_model(snapshots, []) if indexed else None
+        assert SemanticQueryCompiler.compile(question, snapshots, world) is None
+        assert engine.match(question, snapshots) is None
