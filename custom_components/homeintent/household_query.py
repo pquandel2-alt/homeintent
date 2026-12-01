@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from typing import Mapping, cast
 
 from .device_result import DeviceControlResult
+from .device_health import battery_entities
 from .nlu.phrases import Word, find, has, match_at, words
 from .entities import (
     ACTIVATION_TIMESTAMP_DOMAINS,
@@ -477,19 +478,24 @@ def match_household_query(
                 and entity.domain not in ACTIVATION_TIMESTAMP_DOMAINS
             )
         ]
-        weak_batteries = [
-            f"{entity.friendly_name} ({value:g} Prozent)"
-            for entity in entities
-            if entity.domain == "sensor" and entity.device_class == "battery"
-            and (value := _numeric_state(entity)) is not None and 0 <= value < WEAK_BATTERY_PERCENT
-        ]
-        if not unavailable and not weak_batteries:
-            return _read_only("Ich sehe derzeit keine nicht verfügbaren Geräte oder schwachen Batterien.")
+        weak_batteries: list[str] = []
+        invalid_batteries: list[str] = []
+        for entity in battery_entities(entities):
+            value = _numeric_state(entity)
+            if value is not None and 0 <= value <= 100:
+                if value < WEAK_BATTERY_PERCENT:
+                    weak_batteries.append(f"{entity.friendly_name} ({value:g} Prozent)")
+            elif normalize_for_compare(entity.state) not in {"unknown", "unavailable"}:
+                invalid_batteries.append(entity.friendly_name)
         parts: list[str] = []
         if unavailable:
             parts.append("Nicht verfügbar: " + ", ".join(unavailable[:8]))
         if weak_batteries:
             parts.append("Schwache Batterien: " + ", ".join(weak_batteries[:8]))
+        if invalid_batteries:
+            parts.append("Keine gültigen Batteriewerte: " + ", ".join(invalid_batteries[:8]))
+        if not parts:
+            return _read_only("Ich sehe derzeit keine nicht verfügbaren Geräte oder schwachen Batterien.")
         return _read_only(". ".join(parts) + ".")
 
     battery_limit = _battery_limit(tokens)
@@ -501,9 +507,7 @@ def match_household_query(
         battery_limit = WEAK_BATTERY_PERCENT
     if battery_limit is not None:
         limit = battery_limit
-        batteries = [
-            entity for entity in entities if entity.domain == "sensor" and entity.device_class == "battery"
-        ]
+        batteries = battery_entities(entities)
         readings = [
             (entity, value) for entity in batteries
             if (value := _numeric_state(entity)) is not None and 0 <= value <= 100

@@ -90,7 +90,10 @@ def test_household_battery_queries_skip_invalid_percentages(question):
 
     assert result is not None and result.plan is None
     assert "Fernbedienung Batterie" in result.response_text
-    assert "Defekter Messwert" not in result.response_text
+    if question == "Gibt es Probleme im Haus?":
+        assert result.response_text.endswith("Keine gültigen Batteriewerte: Defekter Messwert.")
+    else:
+        assert "Defekter Messwert" not in result.response_text
 
 
 @pytest.mark.parametrize(
@@ -244,3 +247,12 @@ def test_household_battery_query_reports_when_all_readings_are_invalid(state):
 
     assert result is not None and result.plan is None
     assert result.response_text == "Keine der erfassten Batterien meldet gerade einen gültigen Wert."
+
+
+@pytest.mark.parametrize("state", ["NaN", "101"])
+def test_household_problem_overview_flags_invalid_battery_readings(state):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", state, device_class="battery")
+    result = match_household_query("Gibt es Probleme im Haus?", [sensor], NOW)
+
+    assert result is not None and result.plan is None
+    assert result.response_text == "Keine gültigen Batteriewerte: Türakku."
