@@ -132,7 +132,7 @@ def has_multiple_battery_thresholds(text: str) -> bool:
 def _threshold(words: list[str]) -> float | None:
     """"unter 30 Prozent" in the question, else the default."""
     for index, word in enumerate(words[:-1]):
-        if word in {"unter", "weniger"} and index + 1 < len(words):
+        if word in {"unter", "weniger"} or (word == "kleiner" and words[index + 1] == "als"):
             number_index = index + (2 if words[index + 1] == "als" else 1)
             follow = words[number_index] if number_index < len(words) else ""
             digits = follow.removeprefix("-")
@@ -147,7 +147,9 @@ def _threshold(words: list[str]) -> float | None:
 
 
 def _has_limit(words: list[str]) -> bool:
-    return any(word in {"unter", "weniger"} for word in words)
+    return any(word in {"unter", "weniger"} for word in words) or any(
+        (left, right) == ("kleiner", "als") for left, right in zip(words, words[1:])
+    )
 
 
 def _battery_answer(words: list[str], entities: Sequence[EntitySnapshot]) -> str | None:
