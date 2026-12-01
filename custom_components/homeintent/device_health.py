@@ -297,7 +297,8 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
             "{% if 0 <= value <= 100 %}"
             "{% set ns.readable = true %}"
             "{% if value < " + f"{report.threshold:g}" + " %}"
-            "{% set ns.items = ns.items + [name ~ ' (' ~ (value | round(0) | int) ~ ' %)'] %}"
+            "{% set spoken_value = (value | int) if value == (value | int) else (value | string | replace('.', ',')) %}"
+            "{% set ns.items = ns.items + [name ~ ' (' ~ spoken_value ~ ' %)'] %}"
             "{% endif %}{% endif %}{% endfor %}"
             "{{ ('Batterien unter " + limit + " %: ' ~ ns.items | join(', ')) if ns.items "
             "else '" + none_low + "' if ns.readable else '" + missing + "' }}"
@@ -311,7 +312,8 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
                 continue
             readable = True
             if value < report.threshold:
-                low.append(f"{entity.friendly_name} ({round(value)} %)")
+                spoken_value = str(int(value)) if value.is_integer() else str(value).replace(".", ",")
+                low.append(f"{entity.friendly_name} ({spoken_value} %)")
         spoken = f"Batterien unter {limit} %: " + ", ".join(low) if low else (none_low if readable else missing)
         return spoken, template
     members = device_entities(entities)

@@ -36,3 +36,16 @@ async def test_battery_report_reads_valid_live_percentages(hass: HomeAssistant) 
         hass.states.async_set(battery.entity_id, readings[battery.friendly_name])
 
     assert template.async_render() == "Batterien unter 120 %: Leer (0 %), Voll (100 %)"
+
+
+async def test_battery_report_preserves_fractional_readings(hass: HomeAssistant) -> None:
+    report = parse_health_report("Sag mir sonntags um 10 Uhr, welche Batterien unter 20 Prozent liegen.")
+    assert report is not None
+    battery = EntitySnapshot("sensor.tuerakku", "Türakku", "sensor", "19.5", device_class="battery")
+    message = report_message(report, [battery])
+    assert message is not None
+    preview, source = message
+    hass.states.async_set(battery.entity_id, battery.state)
+
+    assert preview == "Batterien unter 20 %: Türakku (19,5 %)"
+    assert Template(source, hass).async_render() == preview
