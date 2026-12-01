@@ -201,6 +201,8 @@ def test_singular_kind_with_several_members_asks_by_name(monkeypatch, sentence):
         "Wie warm ist es draußen?",
         "äh wie warm ist es draußen",
         "Ähm, wie warm ist es draußen",
+        "Öhm, wie warm ist es draußen",
+        "Öhm, äh, wie warm ist es draußen",
     ],
 )
 def test_outdoor_temperature_prefers_the_measured_sensor(monkeypatch, question):
