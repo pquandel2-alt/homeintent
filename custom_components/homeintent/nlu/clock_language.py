@@ -18,6 +18,8 @@ afternoon when the hour is 1-11.
 
 from __future__ import annotations
 
+import math
+
 __all__ = ("normalize_clock_expressions", "split_relative_delay")
 
 _HOURS = {
@@ -39,13 +41,13 @@ _AFTERNOON = frozenset({"abends", "nachmittags", "abend", "nachmittag"})
 
 
 def _hour(word: str) -> int | None:
-    if word.isdecimal() and 0 <= int(word) <= 24:
+    if len(word) <= 2 and word.isdecimal() and 0 <= int(word) <= 24:
         return int(word)
     return _HOURS.get(word)
 
 
 def _minute(word: str) -> int | None:
-    if word.isdecimal() and 0 <= int(word) < 60:
+    if len(word) <= 2 and word.isdecimal() and 0 <= int(word) < 60:
         return int(word)
     return _MINUTES.get(word)
 
@@ -203,7 +205,7 @@ def split_relative_delay(text: str) -> tuple[str, int] | None:
         command = " ".join(part for part in rest if part).strip(" ,")
         if tail and not command.endswith(tail):
             command += tail
-        if not command or int(seconds) <= 0:
+        if not command or not math.isfinite(seconds) or seconds < 1:
             return None
         return command, int(seconds)
     return None

@@ -127,3 +127,13 @@ def test_delay_parser_ignores_non_decimal_digits():
 
 def test_wake_parser_ignores_non_decimal_digits():
     assert wake_request("Weck mich um ⁷ Uhr mit dem Radio") is None
+
+
+@pytest.mark.parametrize("clock", ["um " + "9" * 5000 + " Uhr", "um 7 Uhr " + "9" * 5000], ids=["hour", "minute"])
+def test_clock_normalizer_leaves_oversized_fields_unchanged(clock):
+    assert normalize_clock_expressions(clock, normalize_whole_hours=True) == clock
+
+
+@pytest.mark.parametrize("digits", [400, 308])
+def test_delay_parser_rejects_nonfinite_seconds(digits):
+    assert split_relative_delay(f"Schalte in {'9' * digits} Stunden das Licht aus") is None
