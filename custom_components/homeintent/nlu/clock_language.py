@@ -39,13 +39,13 @@ _AFTERNOON = frozenset({"abends", "nachmittags", "abend", "nachmittag"})
 
 
 def _hour(word: str) -> int | None:
-    if word.isdigit() and 0 <= int(word) <= 24:
+    if word.isdecimal() and 0 <= int(word) <= 24:
         return int(word)
     return _HOURS.get(word)
 
 
 def _minute(word: str) -> int | None:
-    if word.isdigit() and 0 <= int(word) < 60:
+    if word.isdecimal() and 0 <= int(word) < 60:
         return int(word)
     return _MINUTES.get(word)
 
@@ -166,7 +166,7 @@ def _amount(words: list[str], index: int) -> tuple[float, int] | None:
     if index + 1 >= len(words):
         return None
     word = words[index]
-    value: float | None = float(word) if word.isdigit() else _AMOUNTS.get(word)
+    value: float | None = float(word) if word.isdecimal() else _AMOUNTS.get(word)
     count = 1
     if word in {"einer", "eine"} and words[index + 1] in {"halben", "halbe"}:
         value, count = 0.5, 2
@@ -231,7 +231,7 @@ def wake_request(text: str) -> tuple[str, str] | None:
     for index, word in enumerate(words):
         if word == "um" and index + 1 < len(words) and clock is None:
             follower = words[index + 1]
-            if _digit_clock(follower) is not None or follower.isdigit() or follower in _HOURS:
+            if _digit_clock(follower) is not None or follower.isdecimal() or follower in _HOURS:
                 clock = f"um {raw[index + 1].strip('.,!?;:')} Uhr"
         if word == "mit" and index + 1 < len(words) and not instrument:
             for part in raw[index + 1:]:
