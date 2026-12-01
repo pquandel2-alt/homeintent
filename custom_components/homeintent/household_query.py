@@ -524,11 +524,13 @@ def match_household_query(
         limit = battery_limit
         limit_text = str(limit).removesuffix(".0").replace(".", ",")
         batteries = battery_entities(entities)
+        if not batteries:
+            return _read_only("Ich sehe keinen freigegebenen Batteriesensor.")
         readings = [
             (entity, value) for entity in batteries
             if (value := _numeric_state(entity)) is not None and 0 <= value <= 100
         ]
-        if batteries and not readings:
+        if not readings:
             return _read_only("Keine der erfassten Batterien meldet gerade einen gültigen Wert.")
         matches = [(entity, value) for entity, value in readings if value < limit]
         missing_count = len(batteries) - len(readings)

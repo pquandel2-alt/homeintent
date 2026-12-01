@@ -304,3 +304,15 @@ def test_household_problem_overview_prioritizes_lowest_batteries():
         result = match_household_query("Gibt es Probleme im Haus?", ordered, NOW)
         assert result is not None and result.plan is None
         assert result.response_text == expected
+
+
+@pytest.mark.parametrize("question", [
+    "Welche Batterien sind unter 20 Prozent?",
+    "Gibt es schwache Batterien?",
+])
+def test_household_battery_query_reports_absent_sensors(question):
+    temperature = EntitySnapshot("sensor.temperature", "Temperatur", "sensor", "12", device_class="temperature")
+    result = match_household_query(question, [temperature], NOW)
+
+    assert result is not None and result.plan is None
+    assert result.response_text == "Ich sehe keinen freigegebenen Batteriesensor."
