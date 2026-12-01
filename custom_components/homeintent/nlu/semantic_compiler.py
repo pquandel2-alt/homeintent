@@ -659,7 +659,8 @@ def _compile_comparison_query(
         else:
             answer = f"Gerade liegen keine {noun} {relation} {spoken} {unit}."
         if 0 < missing_readings < len(candidates):
-            answer += " Für andere Batterien fehlen gültige Werte."
+            missing_noun = "Batterien" if missing_readings > 1 else "Batterie"
+            answer += f" {missing_readings} {missing_noun} ohne gültigen Messwert."
         return ParseResult(
             frame=SemanticFrame(
                 intent="HassQueryComparison",

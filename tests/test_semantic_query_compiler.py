@@ -236,11 +236,18 @@ def test_battery_comparison_rejects_an_overflowing_threshold(engine):
     assert "inf Prozent" not in feedback
 
 
-def test_battery_comparison_feedback_reports_partial_measurements(engine, monkeypatch):
+@pytest.mark.parametrize(("missing_states", "expected"), [
+    (["unavailable"], "1 Batterie ohne gültigen Messwert."),
+    (["unavailable", "101"], "2 Batterien ohne gültigen Messwert."),
+])
+def test_battery_comparison_feedback_reports_partial_measurements(engine, monkeypatch, missing_states, expected):
     from homeintent.nlu import semantic_compiler
 
     valid = EntitySnapshot("sensor.valid", "Türakku", "sensor", "75", device_class="battery")
-    missing = EntitySnapshot("sensor.missing", "Fensterakku", "sensor", "unavailable", device_class="battery")
+    missing = [
+        EntitySnapshot(f"sensor.missing_{index}", f"Fensterakku {index}", "sensor", state, device_class="battery")
+        for index, state in enumerate(missing_states)
+    ]
     question = "Welche Batterien liegen über 90 Prozent?"
     calls = []
     read_percentage = semantic_compiler.battery_percentage
@@ -251,14 +258,13 @@ def test_battery_comparison_feedback_reports_partial_measurements(engine, monkey
 
     monkeypatch.setattr(semantic_compiler, "battery_percentage", track_read)
 
-    for sensors in ([valid, missing], [missing, valid]):
+    for sensors in ([valid, *missing], [*missing, valid]):
         assert engine.match(question, sensors) is None
         calls.clear()
         assert engine.failure_feedback(question, sensors) == (
-            "Gerade liegen keine Batterien mit gültigem Messwert über 90 Prozent. "
-            "Für andere Batterien fehlen gültige Werte."
+            "Gerade liegen keine Batterien mit gültigem Messwert über 90 Prozent. " + expected
         )
-        assert sorted(calls) == [missing.entity_id, valid.entity_id]
+        assert sorted(calls) == sorted(sensor.entity_id for sensor in sensors)
 
 
 @pytest.mark.parametrize("minus", ["-", "−"])
