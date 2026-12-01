@@ -1603,6 +1603,13 @@
    "quelle": "heuristik"
   },
   {
+   "id": "custom_components/homeintent/device_health.py::has_multiple_battery_thresholds::411021e87f",
+   "datei": "custom_components/homeintent/device_health.py",
+   "bereich": "has_multiple_battery_thresholds",
+   "klasse": "LEXICAL",
+   "quelle": "heuristik"
+  },
+  {
    "id": "custom_components/homeintent/device_health.py::_CLOCK_RE::9829b13a5f",
    "datei": "custom_components/homeintent/device_health.py",
    "bereich": "_CLOCK_RE",
@@ -2444,13 +2451,6 @@
   },
   {
    "id": "custom_components/homeintent/household_query.py::match_household_query::b6453b8630",
-   "datei": "custom_components/homeintent/household_query.py",
-   "bereich": "match_household_query",
-   "klasse": "LEXICAL",
-   "quelle": "heuristik"
-  },
-  {
-   "id": "custom_components/homeintent/household_query.py::match_household_query::411021e87f",
    "datei": "custom_components/homeintent/household_query.py",
    "bereich": "match_household_query",
    "klasse": "LEXICAL",

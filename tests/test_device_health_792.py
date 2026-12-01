@@ -294,3 +294,12 @@ def test_battery_query_preserves_reading_and_threshold_precision(threshold, expe
 
     sensor = replace(next(iter(_batteries().values())), friendly_name="Türakku", state="19.99999")
     assert answer_health_query(f"Zeig welche Batterien unter {threshold} Prozent liegen", [sensor]) == expected
+
+
+@pytest.mark.parametrize("thresholds", ["20 Prozent oder 30 Prozent", "30,5 % oder 20 Prozent"])
+def test_device_health_rejects_multiple_battery_thresholds(thresholds):
+    from homeintent.device_health import answer_health_query, parse_health_report
+
+    clause = f"welche Batterien unter {thresholds} liegen"
+    assert answer_health_query(f"Zeig {clause}", house_entities()) is None
+    assert parse_health_report(f"Sag mir sonntags um 10 Uhr, {clause}.") is None

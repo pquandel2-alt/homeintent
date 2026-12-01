@@ -122,6 +122,10 @@ def _german_list(values: Sequence[str]) -> str:
     return ", ".join(values[:-1]) + " und " + values[-1]
 
 
+def has_multiple_battery_thresholds(text: str) -> bool:
+    return len(re.findall(r"\d\s*(?:prozent\b|%)", text, re.I)) > 1
+
+
 def _threshold(words: list[str]) -> float | None:
     """"unter 30 Prozent" in the question, else the default."""
     for index, word in enumerate(words[:-1]):
@@ -192,6 +196,8 @@ def answer_health_query(text: str, entities: Sequence[EntitySnapshot]) -> str | 
         # never answered now (the schedule would be dropped).
         return None
     if set(words) & _BATTERY_WORDS and (set(words) & _LOW_WORDS or _has_limit(words)):
+        if has_multiple_battery_thresholds(text):
+            return None
         return _battery_answer(words, entities)
     if any(
         all(part in words for part in phrase) for phrase in _UNREACHABLE_PHRASES
@@ -268,6 +274,8 @@ def parse_health_report(text: str) -> HealthReport | None:
     if schedule is None:
         return None
     if set(words) & _BATTERY_WORDS and (set(words) & _LOW_WORDS or _has_limit(words)):
+        if has_multiple_battery_thresholds(text):
+            return None
         kind = "battery"
     elif any(all(part in words for part in phrase) for phrase in _UNREACHABLE_PHRASES):
         kind = "unavailable"
