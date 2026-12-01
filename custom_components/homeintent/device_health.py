@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import Sequence
 
 from .entities import EntitySnapshot, normalize_for_compare
+from .nlu.clock_language import normalize_clock_expressions
 
 __all__ = (
     "DEVICE_DOMAINS",
@@ -296,7 +297,7 @@ def parse_health_report(text: str) -> HealthReport | None:
         kind = "unavailable"
     else:
         return None
-    clock = _CLOCK_RE.search(text)
+    clock = _CLOCK_RE.search(normalize_clock_expressions(text))
     hour = int(clock.group("hour")) if clock is not None else None
     minute = int(clock.group("minute") or 0) if clock is not None else 0
     if hour is not None and not (0 <= hour <= 23 and 0 <= minute <= 59):

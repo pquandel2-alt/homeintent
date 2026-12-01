@@ -345,3 +345,20 @@ def test_battery_report_explains_absent_sensors_before_asking_for_schedule(monke
     assert "keinen freigegebenen Batteriesensor" in turn.speech
     assert "Um wie viel Uhr" not in turn.speech
     assert house.automations() == []
+
+
+@pytest.mark.parametrize("clock", ["7:30 Uhr", "sieben Uhr dreißig"])
+def test_battery_report_accepts_spoken_clock_time(monkeypatch, tmp_path, clock):
+    from homeintent.device_health import parse_health_report
+
+    house = _house(monkeypatch, tmp_path)
+    request = f"Sag mir sonntags um {clock}, welche Batterien unter 20 Prozent liegen."
+    report = parse_health_report(request)
+    assert report is not None
+    assert (report.hour, report.minute) == (7, 30)
+
+    turn = house.say(request)
+
+    assert "07:30 Uhr" in turn.speech
+    assert offers_setup(turn.speech)
+    assert house.automations() == []
