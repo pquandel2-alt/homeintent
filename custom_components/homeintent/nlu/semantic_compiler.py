@@ -635,7 +635,7 @@ def _compile_comparison_query(
         elif predicate(value):
             matches.append((entity, value))
     if not matches:
-        if not empty_answer or (not candidates and (domain != "sensor" or location is not None)):
+        if not empty_answer or (not candidates and domain != "sensor"):
             return None
         # A grounded empty answer for a recognized comparison.
         noun = {"light": "Lichter", "cover": "Rollläden", "climate": "Räume", "sensor": "Batterien"}[domain]
@@ -651,6 +651,11 @@ def _compile_comparison_query(
             noun = "Batterien mit gültigem Messwert"
         if not candidates:
             answer = "Ich sehe keinen freigegebenen Batteriesensor."
+            if location is not None:
+                from .german_morphology import dative_location_phrase
+
+                place = dative_location_phrase(location[0])
+                answer = f"{place[:1].upper()}{place[1:]} sehe ich keinen freigegebenen Batteriesensor."
         elif missing_readings == len(candidates):
             answer = "Keine der erfassten Batterien meldet gerade einen gültigen Wert."
         elif location is not None:
