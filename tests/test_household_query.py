@@ -289,3 +289,18 @@ def test_household_battery_answers_preserve_fractional_readings(question, expect
 
     assert result is not None and result.plan is None
     assert result.response_text == expected
+
+
+def test_household_problem_overview_prioritizes_lowest_batteries():
+    sensors = [
+        EntitySnapshot(f"sensor.battery_{level}", f"Akku {level}", "sensor", str(level), device_class="battery")
+        for level in range(18, 9, -1)
+    ]
+    expected = "Schwache Batterien: " + ", ".join(
+        f"Akku {level} ({level} Prozent)" for level in range(10, 18)
+    ) + "."
+
+    for ordered in (sensors, list(reversed(sensors))):
+        result = match_household_query("Gibt es Probleme im Haus?", ordered, NOW)
+        assert result is not None and result.plan is None
+        assert result.response_text == expected

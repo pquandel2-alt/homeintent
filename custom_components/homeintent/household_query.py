@@ -489,20 +489,24 @@ def match_household_query(
                 and entity.domain not in ACTIVATION_TIMESTAMP_DOMAINS
             )
         ]
-        weak_batteries: list[str] = []
+        weak_batteries: list[tuple[float, str]] = []
         invalid_batteries: list[str] = []
         for entity in battery_entities(entities):
             value = _numeric_state(entity)
             if value is not None and 0 <= value <= 100:
                 if value < WEAK_BATTERY_PERCENT:
-                    weak_batteries.append(f"{entity.friendly_name} ({format_battery_percentage(value)} Prozent)")
+                    weak_batteries.append((value, entity.friendly_name))
             elif normalize_for_compare(entity.state) not in {"unknown", "unavailable"}:
                 invalid_batteries.append(entity.friendly_name)
         parts: list[str] = []
         if unavailable:
             parts.append("Nicht verfügbar: " + ", ".join(unavailable[:8]))
         if weak_batteries:
-            parts.append("Schwache Batterien: " + ", ".join(weak_batteries[:8]))
+            weak_batteries.sort(key=lambda item: item[0])
+            parts.append("Schwache Batterien: " + ", ".join(
+                f"{name} ({format_battery_percentage(value)} Prozent)"
+                for value, name in weak_batteries[:8]
+            ))
         if invalid_batteries:
             parts.append("Keine gültigen Batteriewerte: " + ", ".join(invalid_batteries[:8]))
         if not parts:
