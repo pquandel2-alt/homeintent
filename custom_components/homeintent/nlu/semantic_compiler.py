@@ -573,6 +573,8 @@ def _compile_comparison_query(
         if has_multiple_battery_thresholds(text):
             return None
         threshold_match = re.search(r"(?<![\w.,+−-])[+−-]?\d+(?:[,.]\d+)?\s*(?=prozent\b|%)", text, re.I)
+        if threshold_match and text[:threshold_match.start()].rstrip().endswith(("+", "−", "-")):
+            return None
     else:
         threshold_match = re.search(r"(?<!\w)[−-]?\d+(?:[,.]\d+)?\b", text)
     if len(comparators) != 1 or len(domains) != 1 or threshold_match is None:
