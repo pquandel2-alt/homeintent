@@ -205,7 +205,8 @@ def test_unavailable_devices_are_reported(monkeypatch, tmp_path, now):
     assert "Nicht erreichbar: Stehlampe" in house.say("Zeig mir den Haus-Bericht.").speech
 
 
-def test_weekly_report_distinguishes_missing_battery_readings(monkeypatch, tmp_path, now):
+@pytest.mark.parametrize("include_batteries", [True, False], ids=["invalid-readings", "no-sensors"])
+def test_weekly_report_distinguishes_missing_battery_readings(monkeypatch, tmp_path, now, include_batteries):
     house = _house(monkeypatch, tmp_path)
     house.say("Schick mir jeden Sonntag um 18 Uhr einen Haus-Bericht.")
     house.say("Ja.")
@@ -213,6 +214,7 @@ def test_weekly_report_distinguishes_missing_battery_readings(monkeypatch, tmp_p
     entities = [
         replace(entity, state="NaN") if entity.device_class == "battery" else entity
         for entity in house_entities()
+        if include_batteries or entity.device_class != "battery"
     ]
 
     _, [(_, data)], _ = _send(house, report_id, now, entities=entities)
