@@ -637,7 +637,9 @@ def _compile_comparison_query(
         }[comparator]
         unit = "Grad" if has_temperature else "Prozent"
         spoken = f"{threshold:g}".replace(".", ",")
-        if location is not None:
+        if domain == "sensor" and not any(battery_percentage(entity) is not None for entity in candidates):
+            answer = "Keine der erfassten Batterien meldet gerade einen gültigen Wert."
+        elif location is not None:
             from .german_morphology import dative_location_phrase
 
             place = dative_location_phrase(location[0])

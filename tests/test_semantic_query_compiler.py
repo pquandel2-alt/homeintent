@@ -211,3 +211,16 @@ def test_battery_comparison_only_matches_valid_percentages(engine, question, val
         answer = engine.match(question, sensors)
         assert answer is not None and answer.plan is None
         assert answer.command.entities == (valid_sensor,)
+
+
+@pytest.mark.parametrize(("state", "expected"), [
+    ("101", "Keine der erfassten Batterien meldet gerade einen gültigen Wert."),
+    ("unavailable", "Keine der erfassten Batterien meldet gerade einen gültigen Wert."),
+    ("75", "Gerade liegen keine Batterien über 90 Prozent."),
+])
+def test_battery_comparison_feedback_distinguishes_missing_readings(engine, state, expected):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", state, device_class="battery")
+    question = "Welche Batterien liegen über 90 Prozent?"
+
+    assert engine.match(question, [sensor]) is None
+    assert engine.failure_feedback(question, [sensor]) == expected
