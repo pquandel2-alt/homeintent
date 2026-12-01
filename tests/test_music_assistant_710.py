@@ -134,6 +134,24 @@ def test_media_alias_parser_does_not_claim_named_procedures():
 
 
 @pytest.mark.parametrize(
+    ("title", "expected_title"),
+    [
+        ('"Musik als Medizin"', "Musik als Medizin"),
+        ("„Musik live im Studio“", "Musik live im Studio"),
+    ],
+)
+def test_media_alias_keeps_structure_words_inside_quoted_titles(title, expected_title):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    for scope, instance in (("", None), (" auf Wohnzimmer", "Wohnzimmer")):
+        assert parse_media_alias_request(
+            f"Merke dir {title}{scope} als meinen Lieblings Sender"
+        ) == MediaAliasRequest("create", "Lieblings Sender", expected_title, "radio", instance)
+
+    assert parse_media_alias_request('Merke dir "Musik als Medizin als meinen Sender') is None
+
+
+@pytest.mark.parametrize(
     ("text", "expected_type"),
     [
         ("Merke dir Radio Bob als meinen Rock Sender Album", None),
@@ -657,7 +675,8 @@ def test_confirmed_personal_media_alias_is_revalidated_before_playback(
     assert played.calls[-1][2]["media_id"] == "library://radio/42"
 
 
-def test_media_alias_accepts_type_in_spoken_alias_and_plays_it(monkeypatch, tmp_path):
+@pytest.mark.parametrize("title", ["Hitradio antenne 1 - 90er", "Musik als Medizin"])
+def test_media_alias_accepts_type_in_spoken_alias_and_plays_it(monkeypatch, tmp_path, title):
     """Regression for #40: the MA title itself need not start with its type."""
     from _testhaus import HouseConversation
 
@@ -668,14 +687,14 @@ def test_media_alias_accepts_type_in_spoken_alias_and_plays_it(monkeypatch, tmp_
     house.entity.hass.services.async_call.return_value = _response(
         radio=[
             {
-                "name": "Hitradio antenne 1 - 90er",
+                "name": title,
                 "uri": "library://radio/90er",
             }
         ]
     )
 
     preview = house.say(
-        'Merke dir "Hitradio antenne 1 - 90er" als meinen 90er Sender'
+        f'Merke dir "{title}" als meinen 90er Sender'
     )
     assert "Soll ich" in preview.speech
     assert house.say("Ja").speech.startswith("Gespeichert")

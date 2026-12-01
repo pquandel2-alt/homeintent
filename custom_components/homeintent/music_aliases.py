@@ -108,10 +108,24 @@ _TYPE_PREFIXES = {
 _POSSESSIVES = frozenset({"mein", "meine", "meinen"})
 
 
-def _surface_words(text: str) -> tuple[str, ...]:
-    """Split an alias command without encoding a sentence-shaped pattern."""
+def _surface_words(text: str) -> tuple[tuple[str, ...], set[int]]:
+    """Keep quoted words available for literal names but mark their positions."""
     cleaned = text.strip().rstrip(".!?").strip()
-    return tuple(word.strip(" \"'„“") for word in cleaned.split() if word.strip(" \"'„“"))
+    words: list[str] = []
+    quoted: set[int] = set()
+    closing_quote = ""
+    for token in cleaned.split():
+        if not closing_quote and token[0] in {'"', "„"}:
+            closing_quote = '"' if token[0] == '"' else "“"
+            token = token[1:]
+        word = token.strip(" \"'„“")
+        if word:
+            if closing_quote:
+                quoted.add(len(words))
+            words.append(word)
+        if closing_quote and token.endswith(closing_quote):
+            closing_quote = ""
+    return ((), set()) if closing_quote else (tuple(words), quoted)
 
 
 def _media_types_in(words: Sequence[str]) -> set[str]:
@@ -126,7 +140,7 @@ def _media_types_in(words: Sequence[str]) -> set[str]:
 
 def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
     """Recognize only explicit create/delete language; never fuzzy teaching."""
-    words = _surface_words(text)
+    words, quoted = _surface_words(text)
     canonical = tuple(normalize_for_compare(word) for word in words)
     if not words:
         return None
@@ -148,7 +162,10 @@ def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
         start = 1
     else:
         return None
-    separators = [index for index in range(start, len(words)) if canonical[index] == "als"]
+    separators = [
+        index for index in range(start, len(words))
+        if canonical[index] == "als" and index not in quoted
+    ]
     if len(separators) != 1:
         return None
     separator = separators[0]
@@ -157,7 +174,7 @@ def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
     item_canonical = [normalize_for_compare(word) for word in item_words]
     scope_indexes = [
         index for index, word in enumerate(item_canonical)
-        if word in {"fuer", "auf", "im"} and index >= 2
+        if word in {"fuer", "auf", "im"} and index >= 2 and start + index not in quoted
     ]
     if scope_indexes:
         scope = scope_indexes[-1]
