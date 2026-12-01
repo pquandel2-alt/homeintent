@@ -306,3 +306,11 @@ def test_semantic_battery_comparison_lists_lowest_readings_first(engine):
         answer = engine.match(question, sensors)
         assert answer is not None
         assert answer.command.entities == (low, high)
+
+
+def test_battery_comparison_feedback_reports_absent_sensors(engine):
+    temperature = EntitySnapshot("sensor.temperature", "Temperatur", "sensor", "22", device_class="temperature")
+    question = "Welche Batterien liegen über 90 Prozent?"
+
+    assert engine.match(question, [temperature]) is None
+    assert engine.failure_feedback(question, [temperature]) == "Ich sehe keinen freigegebenen Batteriesensor."
