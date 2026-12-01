@@ -143,6 +143,8 @@ def _threshold(words: list[str]) -> float | None:
                     return None
                 threshold = float(follow)
                 return threshold if math.isfinite(threshold) else None
+    if "prozent" in words and _has_limit(words):
+        return None
     return float(LOW_BATTERY_PERCENT)
 
 

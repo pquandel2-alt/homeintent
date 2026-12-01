@@ -324,3 +324,12 @@ def test_device_health_understands_smaller_than_battery_threshold(unit):
 
     assert answer == "Unter 9,5 % liegt Batterie Rauchmelder oben (9 %)."
     assert report is not None and report.threshold == 9.5
+
+
+@pytest.mark.parametrize("threshold", ["dreißig Prozent", "abc %"])
+def test_device_health_does_not_replace_unparsed_threshold_with_default(threshold):
+    from homeintent.device_health import answer_health_query, parse_health_report
+
+    clause = f"welche Batterien unter {threshold} liegen"
+    assert answer_health_query(f"Zeig {clause}", house_entities()) is None
+    assert parse_health_report(f"Sag mir sonntags um 10 Uhr, {clause}.") is None
