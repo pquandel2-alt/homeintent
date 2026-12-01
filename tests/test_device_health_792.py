@@ -303,3 +303,12 @@ def test_device_health_rejects_multiple_battery_thresholds(thresholds):
     clause = f"welche Batterien unter {thresholds} liegen"
     assert answer_health_query(f"Zeig {clause}", house_entities()) is None
     assert parse_health_report(f"Sag mir sonntags um 10 Uhr, {clause}.") is None
+
+
+@pytest.mark.parametrize("threshold", ["15 Grad", "15 Volt"])
+def test_device_health_requires_percent_for_explicit_battery_threshold(threshold):
+    from homeintent.device_health import answer_health_query, parse_health_report
+
+    clause = f"welche Batterien unter {threshold} liegen"
+    assert answer_health_query(f"Zeig {clause}", house_entities()) is None
+    assert parse_health_report(f"Sag mir sonntags um 10 Uhr, {clause}.") is None

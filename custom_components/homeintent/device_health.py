@@ -71,7 +71,7 @@ _UNREACHABLE_PHRASES = (
 
 
 def _words(text: str) -> list[str]:
-    folded = normalize_for_compare(text)
+    folded = normalize_for_compare(text).replace("%", " prozent ")
     characters: list[str] = []
     for index, char in enumerate(folded):
         if char.isalnum():
@@ -133,9 +133,12 @@ def _threshold(words: list[str]) -> float | None:
     """"unter 30 Prozent" in the question, else the default."""
     for index, word in enumerate(words[:-1]):
         if word in {"unter", "weniger"} and index + 1 < len(words):
-            follow = words[index + 1] if words[index + 1] != "als" else (words[index + 2] if index + 2 < len(words) else "")
+            number_index = index + (2 if words[index + 1] == "als" else 1)
+            follow = words[number_index] if number_index < len(words) else ""
             digits = follow.removeprefix("-")
             if digits.replace(".", "").isdigit():
+                if words[number_index + 1:number_index + 2] != ["prozent"]:
+                    return None
                 if digits.count(".") > 1 or not all(part.isdecimal() for part in digits.split(".")):
                     return None
                 threshold = float(follow)
