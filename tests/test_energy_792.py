@@ -239,3 +239,19 @@ def test_statistics_questions_stay_history_statistics(question):
     from homeintent.energy_query import parse_energy_query
 
     assert parse_energy_query(question, datetime(2026, 10, 6, 12)) is None
+
+
+@pytest.mark.parametrize("suffix", ["", " gerade"])
+@pytest.mark.parametrize(("device_class", "unit"), [("energy", "W"), ("power", "kWh")])
+def test_live_power_excludes_sensors_with_energy_metadata(suffix, device_class, unit):
+    from homeintent.energy_query import current_power_answer
+
+    meter = next(entity for entity in house_entities() if entity.entity_id == "sensor.leistung_waschmaschine")
+    conflicting = replace(
+        meter, entity_id="sensor.waschmaschine_conflicting", state="19", device_class=device_class, unit=unit,
+    )
+    question = f"Wie viel Strom verbraucht die Waschmaschine{suffix}?"
+
+    assert current_power_answer(question, [conflicting]) is None
+    for sensors in ([meter, conflicting], [conflicting, meter]):
+        assert current_power_answer(question, sensors) == "Die Waschmaschine verbraucht gerade 1840 Watt."
