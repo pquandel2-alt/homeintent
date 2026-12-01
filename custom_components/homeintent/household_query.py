@@ -130,7 +130,7 @@ def _completion_target(key: str) -> str | None:
 WEAK_BATTERY_PERCENT = 20
 
 
-def _battery_limit(tokens: list[Word]) -> int | None:
+def _battery_limit(tokens: list[Word], text: str) -> float | None:
     """"welche/zeige/gibt es … batterie(n) … unter|kleiner als|weniger als N prozent"."""
     cue = find(tokens, ("welche|zeige", "gibt es"))
     if cue is None:
@@ -146,12 +146,22 @@ def _battery_limit(tokens: list[Word]) -> int | None:
         if length is None:
             continue
         number = index + length
-        if number + 1 >= len(tokens) or tokens[number + 1].key != "prozent":
+        if number + 1 >= len(tokens):
             continue
         threshold = tokens[number].key.replace("−", "-")
         digits = threshold.removeprefix("-")
-        if digits.isdecimal() and len(digits) <= 3:
+        if not digits.isdecimal() or len(digits) > 3:
+            continue
+        following = tokens[number + 1]
+        if following.key == "prozent":
             return int(threshold)
+        if (
+            number + 2 < len(tokens)
+            and tokens[number + 2].key == "prozent"
+            and text[tokens[number].end:following.start] in {",", "."}
+            and following.key.isdecimal()
+        ):
+            return float(f"{threshold}.{following.key}")
     return None
 
 
@@ -499,7 +509,7 @@ def match_household_query(
             return _read_only("Ich sehe derzeit keine nicht verfügbaren Geräte oder schwachen Batterien.")
         return _read_only(". ".join(parts) + ".")
 
-    battery_limit = _battery_limit(tokens)
+    battery_limit = _battery_limit(tokens, key)
     if battery_limit is None and any(token.key in {"batterie", "batterien", "akku", "akkus"} for token in tokens) and has(
         tokens, "schwach|schwache|schwachen|leer|leere|leeren|niedrig|niedrige|niedrigen|knapp",
     ):
@@ -508,6 +518,7 @@ def match_household_query(
         battery_limit = WEAK_BATTERY_PERCENT
     if battery_limit is not None:
         limit = battery_limit
+        limit_text = str(limit).removesuffix(".0").replace(".", ",")
         batteries = battery_entities(entities)
         readings = [
             (entity, value) for entity in batteries
@@ -517,9 +528,9 @@ def match_household_query(
             return _read_only("Keine der erfassten Batterien meldet gerade einen gültigen Wert.")
         matches = [(entity, value) for entity, value in readings if value < limit]
         if not matches:
-            return _read_only(f"Keine bekannte Batterie liegt unter {limit} Prozent.")
+            return _read_only(f"Keine bekannte Batterie liegt unter {limit_text} Prozent.")
         return _read_only(
-            f"Unter {limit} Prozent: " + ", ".join(
+            f"Unter {limit_text} Prozent: " + ", ".join(
                 f"{entity.friendly_name} mit {value:g} Prozent"
                 for entity, value in sorted(matches, key=lambda item: item[1])
             ) + "."

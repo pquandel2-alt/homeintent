@@ -265,3 +265,15 @@ def test_household_battery_query_preserves_negative_threshold(minus):
 
     assert result is not None and result.plan is None
     assert result.response_text == "Keine bekannte Batterie liegt unter -10 Prozent."
+
+
+@pytest.mark.parametrize("threshold", ["9,5", "9.5"])
+def test_household_battery_query_preserves_fractional_threshold(threshold):
+    below = EntitySnapshot("sensor.below", "Türakku", "sensor", "9", device_class="battery")
+    equal = EntitySnapshot("sensor.equal", "Fensterakku", "sensor", "9.5", device_class="battery")
+    question = f"Welche Batterien sind unter {threshold} Prozent?"
+
+    for sensors in ([below, equal], [equal, below]):
+        result = match_household_query(question, sensors, NOW)
+        assert result is not None and result.plan is None
+        assert result.response_text == "Unter 9,5 Prozent: Türakku mit 9 Prozent."
