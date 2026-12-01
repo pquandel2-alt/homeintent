@@ -341,3 +341,16 @@ def test_battery_comparison_feedback_scopes_invalid_readings_to_requested_room(e
         assert engine.failure_feedback(question, sensors) == (
             "In der Küche meldet gerade keine Batterie einen gültigen Wert."
         )
+
+
+def test_battery_comparison_uses_percentage_after_numbered_room():
+    sensor = EntitySnapshot(
+        "sensor.battery", "Türakku", "sensor", "10",
+        area_id="zimmer_2", area_name="Zimmer 2", device_class="battery",
+    )
+
+    result = SemanticQueryCompiler.compile("Welche Batterien in Zimmer 2 liegen unter 20 Prozent?", [sensor])
+
+    assert result is not None
+    assert result.frame.parameters["comparison"].value == 20
+    assert result.resolved_entities == [sensor]

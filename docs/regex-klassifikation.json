@@ -4053,6 +4053,13 @@
    "quelle": "heuristik"
   },
   {
+   "id": "custom_components/homeintent/nlu/semantic_compiler.py::_compile_comparison_query::68ddd42c95",
+   "datei": "custom_components/homeintent/nlu/semantic_compiler.py",
+   "bereich": "_compile_comparison_query",
+   "klasse": "LEXICAL",
+   "quelle": "heuristik"
+  },
+  {
    "id": "custom_components/homeintent/nlu/semantic_compiler.py::_compile_comparison_query::1bfa979d40",
    "datei": "custom_components/homeintent/nlu/semantic_compiler.py",
    "bereich": "_compile_comparison_query",
@@ -5412,7 +5419,7 @@
   }
  ],
  "anzahl": {
-  "LEXICAL": 411,
+  "LEXICAL": 412,
   "MORPHOLOGICAL": 37,
   "STRUCTURAL": 152,
   "SEMANTIC_SENTENCE_PATTERN": 171
