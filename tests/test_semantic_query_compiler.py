@@ -259,3 +259,18 @@ def test_battery_comparison_feedback_reports_partial_measurements(engine, monkey
             "Für andere Batterien fehlen gültige Werte."
         )
         assert sorted(calls) == [missing.entity_id, valid.entity_id]
+
+
+@pytest.mark.parametrize("minus", ["-", "−"])
+def test_semantic_battery_comparison_keeps_negative_threshold(engine, minus):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", "0", device_class="battery")
+    question = f"Welche Batterien liegen über {minus}10 Prozent?"
+
+    result = SemanticQueryCompiler.compile(question, [sensor])
+
+    assert result is not None
+    assert result.resolved_entities == [sensor]
+    assert result.frame.parameters["comparison"].value == -10
+    answer = engine.match(question, [sensor])
+    assert answer is not None and answer.plan is None
+    assert answer.command.entities == (sensor,)

@@ -569,12 +569,12 @@ def _compile_comparison_query(
         domains = {"sensor"}
     if not domains and re.search(r"\b(?:räume?|heizungen?|thermostate?)\b", text, re.I):
         domains = {"climate"}
-    threshold_match = re.search(r"\b\d+(?:[,.]\d+)?\b", text)
+    threshold_match = re.search(r"(?<!\w)[−-]?\d+(?:[,.]\d+)?\b", text)
     if len(comparators) != 1 or len(domains) != 1 or threshold_match is None:
         return None
     comparator = str(next(iter(comparators)))
     domain = next(iter(domains))
-    threshold = float(threshold_match.group(0).replace(",", "."))
+    threshold = float(threshold_match.group(0).replace("−", "-").replace(",", "."))
     if not math.isfinite(threshold):
         return None
     has_percent = re.search(r"(?:prozent|%)", text, re.I) is not None
