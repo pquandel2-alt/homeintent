@@ -2450,6 +2450,13 @@
    "quelle": "heuristik"
   },
   {
+   "id": "custom_components/homeintent/household_query.py::match_household_query::411021e87f",
+   "datei": "custom_components/homeintent/household_query.py",
+   "bereich": "match_household_query",
+   "klasse": "LEXICAL",
+   "quelle": "heuristik"
+  },
+  {
    "id": "custom_components/homeintent/household_query.py::match_household_query::17106d0890",
    "datei": "custom_components/homeintent/household_query.py",
    "bereich": "match_household_query",
@@ -5419,7 +5426,7 @@
   }
  ],
  "anzahl": {
-  "LEXICAL": 412,
+  "LEXICAL": 413,
   "MORPHOLOGICAL": 37,
   "STRUCTURAL": 152,
   "SEMANTIC_SENTENCE_PATTERN": 171

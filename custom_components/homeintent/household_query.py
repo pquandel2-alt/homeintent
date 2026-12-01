@@ -514,6 +514,8 @@ def match_household_query(
         return _read_only(". ".join(parts) + ".")
 
     battery_limit = _battery_limit(tokens, key)
+    if battery_limit is not None and len(re.findall(r"\d\s*(?:prozent\b|%)", key)) > 1:
+        return _read_only("Bitte nenne genau eine Prozentschwelle für die Batterien.")
     if battery_limit is None and any(token.key in {"batterie", "batterien", "akku", "akkus"} for token in tokens) and has(
         tokens, "schwach|schwache|schwachen|leer|leere|leeren|niedrig|niedrige|niedrigen|knapp",
     ):
