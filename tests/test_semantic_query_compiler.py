@@ -327,3 +327,17 @@ def test_battery_comparison_feedback_reports_absent_sensors_in_requested_room(en
     assert engine.match(question, sensors) is None
     assert engine.failure_feedback(question, sensors) == "In der Küche sehe ich keinen freigegebenen Batteriesensor."
     assert engine.match("Welche Batterien im Büro liegen über 90 Prozent?", sensors) is not None
+
+
+def test_battery_comparison_feedback_scopes_invalid_readings_to_requested_room(engine):
+    kitchen = EntitySnapshot("sensor.kitchen", "Fensterakku", "sensor", "101",
+                             area_id="kueche", area_name="Küche", device_class="battery")
+    office = EntitySnapshot("sensor.office", "Türakku", "sensor", "95",
+                            area_id="buero", area_name="Büro", device_class="battery")
+    question = "Welche Batterien in der Küche liegen über 90 Prozent?"
+
+    for sensors in ([kitchen, office], [office, kitchen]):
+        assert engine.match(question, sensors) is None
+        assert engine.failure_feedback(question, sensors) == (
+            "In der Küche meldet gerade keine Batterie einen gültigen Wert."
+        )

@@ -649,20 +649,22 @@ def _compile_comparison_query(
         missing_readings = unreadable_count if domain == "sensor" else 0
         if missing_readings:
             noun = "Batterien mit gültigem Messwert"
-        if not candidates:
-            answer = "Ich sehe keinen freigegebenen Batteriesensor."
-            if location is not None:
-                from .german_morphology import dative_location_phrase
-
-                place = dative_location_phrase(location[0])
-                answer = f"{place[:1].upper()}{place[1:]} sehe ich keinen freigegebenen Batteriesensor."
-        elif missing_readings == len(candidates):
-            answer = "Keine der erfassten Batterien meldet gerade einen gültigen Wert."
-        elif location is not None:
+        place = ""
+        if location is not None:
             from .german_morphology import dative_location_phrase
 
             place = dative_location_phrase(location[0])
-            answer = f"{place[:1].upper()}{place[1:]} liegen gerade keine {noun} {relation} {spoken} {unit}."
+            place = place[:1].upper() + place[1:]
+        if not candidates:
+            answer = f"{place} sehe ich keinen freigegebenen Batteriesensor." if place else (
+                "Ich sehe keinen freigegebenen Batteriesensor."
+            )
+        elif missing_readings == len(candidates):
+            answer = f"{place} meldet gerade keine Batterie einen gültigen Wert." if place else (
+                "Keine der erfassten Batterien meldet gerade einen gültigen Wert."
+            )
+        elif place:
+            answer = f"{place} liegen gerade keine {noun} {relation} {spoken} {unit}."
         else:
             answer = f"Gerade liegen keine {noun} {relation} {spoken} {unit}."
         if 0 < missing_readings < len(candidates):
