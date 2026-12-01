@@ -371,3 +371,12 @@ def test_battery_report_does_not_choose_between_two_times(times):
     assert parse_health_report(
         f"Sag mir sonntags {times}, welche Batterien unter 20 Prozent liegen."
     ) is None
+
+
+@pytest.mark.parametrize("days", ["montags oder freitags", "freitags oder montags"])
+def test_battery_report_does_not_choose_between_recurrence_days(days):
+    from homeintent.device_health import parse_health_report
+
+    assert parse_health_report(
+        f"Sag mir {days} um 10 Uhr, welche Batterien unter 20 Prozent liegen."
+    ) is None

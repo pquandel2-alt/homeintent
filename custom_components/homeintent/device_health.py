@@ -269,16 +269,17 @@ _CLOCK_RE = re.compile(r"\bum\s+(?P<hour>\d{1,2})(?:[:.](?P<minute>\d{2}))?\s*(?
 
 
 def _schedule(words: list[str]) -> tuple[tuple[str, ...], str] | None:
+    schedules: set[tuple[tuple[str, ...], str]] = set()
     for index, word in enumerate(words):
         stem = word.removesuffix("s")
         previous = words[index - 1] if index else ""
         if stem in _WEEKDAY_STEMS and (word.endswith("s") or previous in {"jeden", "jedem"}):
-            return (_WEEKDAY_STEMS[stem],), f"jeden {stem.capitalize()}"
-        if word in {"werktags", "wochentags"} or (word in {"werktag", "wochentag"} and previous in {"jeden", "jedem"}):
-            return _WORKDAYS, "an Werktagen"
-        if word in {"taeglich"} or (word in {"tag", "morgen", "abend"} and previous == "jeden"):
-            return (), "jeden Tag"
-    return None
+            schedules.add(((_WEEKDAY_STEMS[stem],), f"jeden {stem.capitalize()}"))
+        elif word in {"werktags", "wochentags"} or (word in {"werktag", "wochentag"} and previous in {"jeden", "jedem"}):
+            schedules.add((_WORKDAYS, "an Werktagen"))
+        elif word == "taeglich" or (word in {"tag", "morgen", "abend"} and previous == "jeden"):
+            schedules.add(((), "jeden Tag"))
+    return next(iter(schedules)) if len(schedules) == 1 else None
 
 
 def parse_health_report(text: str) -> HealthReport | None:
