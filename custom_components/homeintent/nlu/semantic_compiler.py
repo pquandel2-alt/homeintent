@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, replace
 
 from ..areas import AreaSnapshot
-from ..device_health import battery_percentage
+from ..device_health import battery_percentage, format_battery_percentage
 from ..entities import (
     EntityIndex,
     EntitySnapshot,
@@ -644,6 +644,8 @@ def _compile_comparison_query(
         }[comparator]
         unit = "Grad" if has_temperature else "Prozent"
         spoken = f"{threshold:g}".replace(".", ",")
+        if domain == "sensor":
+            spoken = format_battery_percentage(threshold)
         missing_readings = unreadable_count if domain == "sensor" else 0
         if missing_readings:
             noun = "Batterien mit gültigem Messwert"

@@ -274,3 +274,15 @@ def test_semantic_battery_comparison_keeps_negative_threshold(engine, minus):
     answer = engine.match(question, [sensor])
     assert answer is not None and answer.plan is None
     assert answer.command.entities == (sensor,)
+
+
+@pytest.mark.parametrize("threshold", ["19,99999", "19.99999"])
+def test_empty_battery_comparison_preserves_fractional_threshold(engine, threshold):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", "20", device_class="battery")
+    question = f"Welche Batterien liegen über {threshold} Prozent?"
+    assert engine.match(question, [sensor]) is not None
+
+    question = f"Welche Batterien liegen unter {threshold} Prozent?"
+    assert engine.failure_feedback(question, [sensor]) == (
+        "Gerade liegen keine Batterien unter 19,99999 Prozent."
+    )
