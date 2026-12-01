@@ -626,14 +626,14 @@ def _compile_comparison_query(
             return None
         return value / 255 * 100 if domain == "light" else value
 
-    matches: list[EntitySnapshot] = []
+    matches: list[tuple[EntitySnapshot, float]] = []
     unreadable_count = 0
     for entity in candidates:
         value = current_value(entity)
         if value is None:
             unreadable_count += 1
         elif predicate(value):
-            matches.append(entity)
+            matches.append((entity, value))
     if not matches:
         if not candidates or not empty_answer:
             return None
@@ -672,6 +672,8 @@ def _compile_comparison_query(
             resolved_entities=[],
             response_text=answer,
         )
+    if domain == "sensor":
+        matches.sort(key=lambda item: item[1])
     return ParseResult(
         frame=SemanticFrame(
             intent="HassGetState" if domain == "sensor" else "HassQueryComparison",
@@ -689,7 +691,7 @@ def _compile_comparison_query(
             action=SemanticAction.QUERY,
             quantity=SemanticQuantity.all(),
         ),
-        resolved_entities=matches,
+        resolved_entities=[entity for entity, _ in matches],
     )
 
 

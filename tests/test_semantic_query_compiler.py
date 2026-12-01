@@ -286,3 +286,17 @@ def test_empty_battery_comparison_preserves_fractional_threshold(engine, thresho
     assert engine.failure_feedback(question, [sensor]) == (
         "Gerade liegen keine Batterien unter 19,99999 Prozent."
     )
+
+
+def test_semantic_battery_comparison_lists_lowest_readings_first(engine):
+    high = EntitySnapshot("sensor.a_tuerakku", "Türakku", "sensor", "10", device_class="battery")
+    low = EntitySnapshot("sensor.z_fensterakku", "Fensterakku", "sensor", "9.5", device_class="battery")
+    question = "Welche Batterien liegen unter 20 Prozent?"
+
+    for sensors in ([high, low], [low, high]):
+        result = SemanticQueryCompiler.compile(question, sensors)
+        assert result is not None
+        assert result.resolved_entities == [low, high]
+        answer = engine.match(question, sensors)
+        assert answer is not None
+        assert answer.command.entities == (low, high)
