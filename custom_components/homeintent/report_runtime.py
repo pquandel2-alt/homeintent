@@ -189,6 +189,7 @@ async def async_weekly_facts(
         tuple(batteries), unavailable, energy, source,
         tuple(sorted(fired.items(), key=lambda item: (-item[1], item[0]))[:8]), tuple(findings), recorder,
         battery_readings_missing=not readings,
+        batteries_without_reading=len(battery_sensors) - len(readings),
     )
 
 
