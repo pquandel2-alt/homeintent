@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from typing import Mapping, cast
 
 from .device_result import DeviceControlResult
-from .device_health import battery_entities
+from .device_health import battery_entities, format_battery_percentage
 from .nlu.phrases import Word, find, has, match_at, words
 from .entities import (
     ACTIVATION_TIMESTAMP_DOMAINS,
@@ -495,7 +495,7 @@ def match_household_query(
             value = _numeric_state(entity)
             if value is not None and 0 <= value <= 100:
                 if value < WEAK_BATTERY_PERCENT:
-                    weak_batteries.append(f"{entity.friendly_name} ({value:g} Prozent)")
+                    weak_batteries.append(f"{entity.friendly_name} ({format_battery_percentage(value)} Prozent)")
             elif normalize_for_compare(entity.state) not in {"unknown", "unavailable"}:
                 invalid_batteries.append(entity.friendly_name)
         parts: list[str] = []
@@ -531,7 +531,7 @@ def match_household_query(
             return _read_only(f"Keine bekannte Batterie liegt unter {limit_text} Prozent.")
         return _read_only(
             f"Unter {limit_text} Prozent: " + ", ".join(
-                f"{entity.friendly_name} mit {value:g} Prozent"
+                f"{entity.friendly_name} mit {format_battery_percentage(value)} Prozent"
                 for entity, value in sorted(matches, key=lambda item: item[1])
             ) + "."
         )
