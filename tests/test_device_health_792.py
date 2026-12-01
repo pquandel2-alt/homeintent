@@ -394,7 +394,7 @@ def test_battery_report_does_not_choose_between_recurrence_days(days):
     ) is None
 
 
-@pytest.mark.parametrize("clock", ["7:3 Uhr", "7:300 Uhr", "7.300 Uhr"])
+@pytest.mark.parametrize("clock", ["7:3 Uhr", "7:300 Uhr", "7.300 Uhr", "7,30 Uhr", "7,3 Uhr"])
 def test_battery_report_does_not_truncate_invalid_minutes(clock):
     from homeintent.device_health import parse_health_report
 
