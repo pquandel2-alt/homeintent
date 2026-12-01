@@ -164,7 +164,7 @@ def _situation(index: int) -> ProactiveSituation:
     )
 
 
-async def _run(args: argparse.Namespace) -> dict[str, list[float]]:
+async def _run(args: argparse.Namespace, storage_path: Path) -> dict[str, list[float]]:
     entities = _registry(args.registry_size)
     ports = Ports(entities)
 
@@ -177,14 +177,13 @@ async def _run(args: argparse.Namespace) -> dict[str, list[float]]:
     async def verify(_entity_id: str, _expected: str) -> bool:
         return True
 
-    tmp = Path(tempfile.mkdtemp())
     runner = V10ProposalRunner(
         refresh=refresh, execute_service=never, verify=verify,  # type: ignore[arg-type]
         coordinator=ExecutionCoordinator(), goal_runs=None, options={},
     )
     engine = ProactiveContextEngine(
         ports, runner, config=ProactiveConfig(enabled=True),
-        storage=GenerationalJsonFile(tmp / "bench.json"),
+        storage=GenerationalJsonFile(storage_path),
     )
     timings: dict[str, list[float]] = {
         "situation_evaluation": [], "opportunity": [], "priority": [],
@@ -270,7 +269,8 @@ def main() -> int:
         "communication_routing": 20.0, "room_presence": 50.0, "session_lookup": 20.0,
         "event_storm_1000": args.max_event_storm_ms,
     }
-    timings = asyncio.run(_run(args))
+    with tempfile.TemporaryDirectory(prefix="homeintent-v12-") as directory:
+        timings = asyncio.run(_run(args, Path(directory) / "bench.json"))
     failed = False
     for name, values in timings.items():
         p95 = _p95(values)
