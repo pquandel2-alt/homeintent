@@ -199,6 +199,12 @@ def test_state_event_descriptions():
     "Schick ihm eine Nachricht",
     "Sende dir eine Testnachricht",
     "Schick mir das Protokoll",
+    "Teil Anna mit",
+    "Teil Anna Folgendes mit",
+    "Teil Folgendes mit: Das Essen ist fertig.",
+    "Teil Anna anderes mit: Das Essen ist fertig.",
+    "Teile mit, dass das Essen fertig ist.",
+    "Teil Anna das Essen",
     "",
 ))
 def test_structurally_not_a_notification(text):
