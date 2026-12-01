@@ -7,7 +7,12 @@ from datetime import datetime, timedelta
 from typing import Literal, Mapping, cast
 
 from .device_result import DeviceControlResult
-from .device_health import battery_entities, format_battery_percentage, has_multiple_battery_thresholds
+from .device_health import (
+    battery_entities,
+    battery_percentage,
+    format_battery_percentage,
+    has_multiple_battery_thresholds,
+)
 from .nlu.phrases import Word, find, has, match_at, words
 from .entities import (
     ACTIVATION_TIMESTAMP_DOMAINS,
@@ -494,8 +499,8 @@ def match_household_query(
         weak_batteries: list[tuple[float, str]] = []
         invalid_batteries: list[str] = []
         for entity in battery_entities(entities):
-            value = _numeric_state(entity)
-            if value is not None and 0 <= value <= 100:
+            value = battery_percentage(entity)
+            if value is not None:
                 if value < WEAK_BATTERY_PERCENT:
                     weak_batteries.append((value, entity.friendly_name))
             elif normalize_for_compare(entity.state) not in {"unknown", "unavailable"}:
@@ -532,7 +537,7 @@ def match_household_query(
             return _read_only("Ich sehe keinen freigegebenen Batteriesensor.")
         readings = [
             (entity, value) for entity in batteries
-            if (value := _numeric_state(entity)) is not None and 0 <= value <= 100
+            if (value := battery_percentage(entity)) is not None
         ]
         if not readings:
             return _read_only("Keine der erfassten Batterien meldet gerade einen gültigen Wert.")

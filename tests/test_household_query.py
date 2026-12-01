@@ -283,8 +283,9 @@ def test_household_battery_query_preserves_fractional_threshold(threshold):
     ("Welche Batterien sind unter 20 Prozent?", "Unter 20 Prozent: Türakku mit 19,99999 Prozent."),
     ("Gibt es Probleme im Haus?", "Schwache Batterien: Türakku (19,99999 Prozent)."),
 ])
-def test_household_battery_answers_preserve_fractional_readings(question, expected):
-    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", "19.99999", device_class="battery")
+@pytest.mark.parametrize("reading", ["19.99999", "19,99999"])
+def test_household_battery_answers_preserve_fractional_readings(question, expected, reading):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", reading, device_class="battery")
     result = match_household_query(question, [sensor], NOW)
 
     assert result is not None and result.plan is None
