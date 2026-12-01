@@ -123,6 +123,9 @@ def test_costs_only_with_a_price(monkeypatch, tmp_path, frozen_now):
     "Wie viel verbraucht die Waschmaschine aktuell?",
     "Wie viel Strom verbraucht die Waschmaschine?",
     "wieviel strom zieht die waschmaschine",
+    "Wie viel Strom braucht meine Waschmaschine?",
+    "Wie viel Strom braucht meine Waschmaschine gerade?",
+    "Wie viel Strom zieht unsere Waschmaschine?",
 ])
 def test_now_stays_power(monkeypatch, tmp_path, question):
     turn = _house(monkeypatch, tmp_path, {}).say(question)
@@ -135,6 +138,8 @@ def test_now_stays_power(monkeypatch, tmp_path, question):
     "Wie viel Strom hat die Waschmaschine verbraucht?",
     "Wie viel Energie verbraucht die Waschmaschine?",
     "Wie viel Strom verbraucht die Waschmaschine pro Waschgang?",
+    "Wie viel Strom braucht meine Waschmaschine heute?",
+    "Wie viel Strom braucht meine unbekannte Waschmaschine?",
     "Wie viel Strom verbraucht die Waschmaschine und schalte das Licht aus?",
 ])
 def test_implicit_live_power_requires_an_unqualified_present_question(question):
