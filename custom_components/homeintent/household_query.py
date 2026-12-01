@@ -500,11 +500,11 @@ def match_household_query(
         # the documented weak-battery threshold of the problem overview (7.6.0).
         battery_limit = WEAK_BATTERY_PERCENT
     if battery_limit is not None:
-        limit = min(100, battery_limit)
+        limit = battery_limit
         matches = [
             (entity, value) for entity in entities
             if entity.domain == "sensor" and entity.device_class == "battery"
-            and (value := _numeric_state(entity)) is not None and 0 <= value < limit
+            and (value := _numeric_state(entity)) is not None and 0 <= value <= 100 and value < limit
         ]
         if not matches:
             return _read_only(f"Keine bekannte Batterie liegt unter {limit} Prozent.")

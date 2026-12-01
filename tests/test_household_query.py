@@ -205,3 +205,19 @@ def test_problem_report_ignores_never_activated_scenes_but_keeps_unknown_devices
     assert "Nicht verfügbar: Pumpe, Party" in text
     assert "Filmabend" not in text
     assert "Klingel" not in text
+
+
+@pytest.mark.parametrize(("limit", "expected"), [
+    (100, "Keine bekannte Batterie liegt unter 100 Prozent."),
+    (120, "Unter 120 Prozent: Voller Akku mit 100 Prozent."),
+])
+def test_household_battery_query_keeps_threshold_separate_from_valid_range(limit, expected):
+    entities = [
+        EntitySnapshot("sensor.full", "Voller Akku", "sensor", "100", device_class="battery"),
+        EntitySnapshot("sensor.invalid", "Defekter Akku", "sensor", "101", device_class="battery"),
+    ]
+
+    result = match_household_query(f"Welche Batterien sind unter {limit} Prozent?", entities, NOW)
+
+    assert result is not None and result.plan is None
+    assert result.response_text == expected
