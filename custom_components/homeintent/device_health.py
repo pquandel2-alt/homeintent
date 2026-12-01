@@ -80,7 +80,11 @@ def _words(text: str) -> list[str]:
             char in {"+", "-", "−"}
             and (index == 0 or not folded[index - 1].isalnum())
             and index + 1 < len(folded)
-            and (folded[index + 1].isdigit() or folded[index + 1] in {"+", "-", "−"})
+            and (
+                folded[index + 1].isdigit()
+                or folded[index + 1].isspace()
+                or folded[index + 1] in {"+", "-", "−"}
+            )
         ):
             characters.append("-" if char == "−" else char)
         elif (
