@@ -118,13 +118,15 @@ def _read(words: list[str], start: int, *, normalize_whole_hours: bool) -> tuple
         duration = index + 1 < len(words) and words[index + 1] in _UNITS
         if spoken is not None and not duration:
             minute, index = spoken, index + 1
-    if minute == 0 and not (normalize_whole_hours and anchor in _HOURS):
-        return None
+    if minute == 0:
+        qualified_digit_hour = len(anchor) <= 2 and index < len(words) and words[index] in _AFTERNOON
+        if not (normalize_whole_hours and (anchor in _HOURS or qualified_digit_hour)):
+            return None
     return hour, minute, index - start
 
 
 def normalize_clock_expressions(text: str, *, normalize_whole_hours: bool = False) -> str:
-    """Rewrite spoken clock times to ``H:MM``, optionally including whole-hour words."""
+    """Rewrite spoken clock times to ``H:MM``, including whole-hour words and qualified digits if requested."""
     if not text:
         return text
     raw = text.split(" ")
