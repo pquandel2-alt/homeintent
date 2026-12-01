@@ -83,6 +83,13 @@ def _words(text: str) -> list[str]:
             and folded[index + 1].isdigit()
         ):
             characters.append("-")
+        elif (
+            char in {",", "."}
+            and 0 < index < len(folded) - 1
+            and folded[index - 1].isdigit()
+            and folded[index + 1].isdigit()
+        ):
+            characters.append(".")
         else:
             characters.append(" ")
     return "".join(characters).split()
@@ -116,8 +123,8 @@ def _threshold(words: list[str]) -> float | None:
         if word in {"unter", "weniger"} and index + 1 < len(words):
             follow = words[index + 1] if words[index + 1] != "als" else (words[index + 2] if index + 2 < len(words) else "")
             digits = follow.removeprefix("-")
-            if digits.isdigit():
-                if not digits.isdecimal():
+            if digits.replace(".", "").isdigit():
+                if digits.count(".") > 1 or not all(part.isdecimal() for part in digits.split(".")):
                     return None
                 threshold = float(follow)
                 return threshold if math.isfinite(threshold) else None

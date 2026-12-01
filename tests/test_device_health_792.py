@@ -271,3 +271,15 @@ def test_negative_battery_threshold_keeps_its_sign(minus):
 
     assert answer is not None and answer.startswith("Keine Batterie liegt unter -10 %")
     assert report is not None and report.threshold == -10
+
+
+@pytest.mark.parametrize("threshold", ["9,5", "9.5"])
+def test_battery_threshold_uses_fractional_part_in_query_and_report(threshold):
+    from homeintent.device_health import answer_health_query, parse_health_report
+
+    clause = f"welche Batterien unter {threshold} Prozent liegen"
+    answer = answer_health_query(f"Zeig {clause}", house_entities())
+    report = parse_health_report(f"Sag mir sonntags um 10 Uhr, {clause}.")
+
+    assert answer is not None and answer.startswith("Unter 9,5 % liegt Batterie Rauchmelder oben (9 %)")
+    assert report is not None and report.threshold == 9.5
