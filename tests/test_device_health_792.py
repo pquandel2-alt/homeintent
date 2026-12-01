@@ -259,3 +259,15 @@ def test_battery_query_reads_each_sensor_once(monkeypatch):
     assert answer is not None
     assert f"Keinen Wert melden: {sensors[0].friendly_name}." in answer
     assert calls == [sensor.entity_id for sensor in sensors]
+
+
+@pytest.mark.parametrize("minus", ["-", "−"])
+def test_negative_battery_threshold_keeps_its_sign(minus):
+    from homeintent.device_health import answer_health_query, parse_health_report
+
+    clause = f"welche Batterien unter {minus}10 Prozent liegen"
+    answer = answer_health_query(f"Zeig {clause}", house_entities())
+    report = parse_health_report(f"Sag mir sonntags um 10 Uhr, {clause}.")
+
+    assert answer is not None and answer.startswith("Keine Batterie liegt unter -10 %")
+    assert report is not None and report.threshold == -10

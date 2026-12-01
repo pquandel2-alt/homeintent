@@ -72,7 +72,20 @@ _UNREACHABLE_PHRASES = (
 
 def _words(text: str) -> list[str]:
     folded = normalize_for_compare(text)
-    return "".join(char if char.isalnum() else " " for char in folded).split()
+    characters: list[str] = []
+    for index, char in enumerate(folded):
+        if char.isalnum():
+            characters.append(char)
+        elif (
+            char in {"-", "−"}
+            and (index == 0 or not folded[index - 1].isalnum())
+            and index + 1 < len(folded)
+            and folded[index + 1].isdigit()
+        ):
+            characters.append("-")
+        else:
+            characters.append(" ")
+    return "".join(characters).split()
 
 
 def battery_entities(entities: Sequence[EntitySnapshot]) -> list[EntitySnapshot]:
@@ -102,8 +115,9 @@ def _threshold(words: list[str]) -> float | None:
     for index, word in enumerate(words[:-1]):
         if word in {"unter", "weniger"} and index + 1 < len(words):
             follow = words[index + 1] if words[index + 1] != "als" else (words[index + 2] if index + 2 < len(words) else "")
-            if follow.isdigit():
-                if not follow.isdecimal():
+            digits = follow.removeprefix("-")
+            if digits.isdigit():
+                if not digits.isdecimal():
                     return None
                 threshold = float(follow)
                 return threshold if math.isfinite(threshold) else None
