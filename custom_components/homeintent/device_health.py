@@ -30,6 +30,7 @@ from .entities import EntitySnapshot, normalize_for_compare
 
 __all__ = (
     "DEVICE_DOMAINS",
+    "BATTERY_WORDS",
     "LOW_BATTERY_PERCENT",
     "UNAVAILABLE_MIN_SECONDS",
     "answer_health_query",
@@ -55,7 +56,7 @@ DEVICE_DOMAINS = frozenset({
     "camera", "assist_satellite",
 })
 
-_BATTERY_WORDS = frozenset({"batterie", "batterien", "akku", "akkus", "batteriestand", "batteriestaende"})
+BATTERY_WORDS = frozenset({"batterie", "batterien", "akku", "akkus", "batteriestand", "batteriestaende", "akkustand", "akkustaende"})
 _LOW_WORDS = frozenset({"schwach", "schwache", "schwachen", "leer", "leere", "leeren", "niedrig", "niedrige",
                         "niedrigen", "aufladen", "wechseln", "tauschen", "erneuern", "knapp"})
 _SCHEDULE_WORDS = frozenset({
@@ -209,7 +210,7 @@ def answer_health_query(text: str, entities: Sequence[EntitySnapshot]) -> str | 
         # "Sag mir jeden Sonntag, welche Batterien …" is a report to set up,
         # never answered now (the schedule would be dropped).
         return None
-    if set(words) & _BATTERY_WORDS and (set(words) & _LOW_WORDS or _has_limit(words)):
+    if set(words) & BATTERY_WORDS and (set(words) & _LOW_WORDS or _has_limit(words)):
         if has_multiple_battery_thresholds(text):
             return None
         return _battery_answer(words, entities)
@@ -287,7 +288,7 @@ def parse_health_report(text: str) -> HealthReport | None:
     schedule = _schedule(words)
     if schedule is None:
         return None
-    if set(words) & _BATTERY_WORDS and (set(words) & _LOW_WORDS or _has_limit(words)):
+    if set(words) & BATTERY_WORDS and (set(words) & _LOW_WORDS or _has_limit(words)):
         if has_multiple_battery_thresholds(text):
             return None
         kind = "battery"

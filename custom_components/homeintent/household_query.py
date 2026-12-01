@@ -8,6 +8,7 @@ from typing import Literal, Mapping, cast
 
 from .device_result import DeviceControlResult
 from .device_health import (
+    BATTERY_WORDS,
     LOW_BATTERY_PERCENT,
     battery_entities,
     battery_percentage,
@@ -133,9 +134,6 @@ def _completion_target(key: str) -> str | None:
     return None
 
 
-_BATTERY_NOUNS = frozenset({"batterie", "batterien", "akku", "akkus"})
-
-
 def _battery_limit(tokens: list[Word], text: str) -> float | Literal["ambiguous"] | None:
     """"welche/zeige/gibt es … batterie(n)/akku(s) … unter|kleiner als|weniger als N prozent"."""
     cue = find(tokens, ("welche|zeige", "gibt es"))
@@ -143,7 +141,7 @@ def _battery_limit(tokens: list[Word], text: str) -> float | Literal["ambiguous"
         return None
     battery = next((
         index for index in range(cue[0] + cue[1], len(tokens))
-        if tokens[index].key in _BATTERY_NOUNS
+        if tokens[index].key in BATTERY_WORDS
     ), None)
     if battery is None:
         return None
@@ -524,7 +522,7 @@ def match_household_query(
     battery_limit = _battery_limit(tokens, key)
     if battery_limit == "ambiguous":
         return _read_only("Bitte nenne genau eine Prozentschwelle für die Batterien.")
-    if battery_limit is None and any(token.key in _BATTERY_NOUNS for token in tokens) and has(
+    if battery_limit is None and any(token.key in BATTERY_WORDS for token in tokens) and has(
         tokens, "schwach|schwache|schwachen|leer|leere|leeren|niedrig|niedrige|niedrigen|knapp",
     ):
         # "Welche Batterien sind fast leer?", "Gibt es schwache Batterien?":
