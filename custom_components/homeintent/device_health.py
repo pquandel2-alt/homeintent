@@ -279,6 +279,12 @@ def _schedule(words: list[str]) -> tuple[tuple[str, ...], str] | None:
         previous = words[index - 1] if index else ""
         if stem in _WEEKDAY_STEMS and (word.endswith("s") or previous in {"jeden", "jedem"}):
             schedules.add(((_WEEKDAY_STEMS[stem],), f"jeden {stem.capitalize()}"))
+            # "jeden Montag oder Freitag" shares the recurrence marker.
+            following = words[index + 1:index + 3]
+            if len(following) == 2 and following[0] in {"oder", "und"}:
+                other_day = following[1].removesuffix("s")
+                if other_day in _WEEKDAY_STEMS and other_day != stem:
+                    return None
         elif word in {"werktags", "wochentags"} or (word in {"werktag", "wochentag"} and previous in {"jeden", "jedem"}):
             schedules.add((_WORKDAYS, "an Werktagen"))
         elif word == "taeglich" or (word in {"tag", "morgen", "abend"} and previous == "jeden"):

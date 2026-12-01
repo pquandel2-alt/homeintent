@@ -380,7 +380,12 @@ def test_battery_report_does_not_choose_between_two_times(times):
     ) is None
 
 
-@pytest.mark.parametrize("days", ["montags oder freitags", "freitags oder montags"])
+@pytest.mark.parametrize("days", [
+    "montags oder freitags",
+    "freitags oder montags",
+    "jeden Montag oder Freitag",
+    "jeden Freitag und Montag",
+])
 def test_battery_report_does_not_choose_between_recurrence_days(days):
     from homeintent.device_health import parse_health_report
 
