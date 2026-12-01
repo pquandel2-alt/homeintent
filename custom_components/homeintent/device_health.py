@@ -121,9 +121,15 @@ def _battery_answer(words: list[str], entities: Sequence[EntitySnapshot]) -> str
     batteries = battery_entities(entities)
     if not batteries:
         return "Ich sehe keinen Batteriesensor. Batteriestände kann ich nur über freigegebene Batteriesensoren nennen."
-    readable = [(entity, value) for entity in batteries if (value := battery_percentage(entity)) is not None]
+    readable: list[tuple[EntitySnapshot, float]] = []
+    unknown: list[str] = []
+    for entity in batteries:
+        value = battery_percentage(entity)
+        if value is None:
+            unknown.append(entity.friendly_name)
+        else:
+            readable.append((entity, value))
     low = sorted(((entity, value) for entity, value in readable if value < limit), key=lambda item: item[1])
-    unknown = [entity.friendly_name for entity in batteries if battery_percentage(entity) is None]
     limit_text = f"{format_spoken_number(limit)} %"
     if low:
         listed = _german_list([f"{entity.friendly_name} ({format_spoken_number(value)} %)" for entity, value in low])

@@ -239,3 +239,23 @@ def test_battery_threshold_digits_for_queries_and_reports(digits, limit):
     else:
         assert answer is not None and answer.startswith(f"Unter {limit} %")
         assert report is not None and report.threshold == limit
+
+
+def test_battery_query_reads_each_sensor_once(monkeypatch):
+    from homeintent import device_health
+
+    sensors = list(_batteries().values())
+    sensors[0] = replace(sensors[0], state="NaN")
+    calls = []
+    read_percentage = device_health.battery_percentage
+
+    def track_read(entity):
+        calls.append(entity.entity_id)
+        return read_percentage(entity)
+
+    monkeypatch.setattr(device_health, "battery_percentage", track_read)
+    answer = device_health.answer_health_query("Welche Batterien sind schwach?", sensors)
+
+    assert answer is not None
+    assert f"Keinen Wert melden: {sensors[0].friendly_name}." in answer
+    assert calls == [sensor.entity_id for sensor in sensors]
