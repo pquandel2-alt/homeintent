@@ -159,6 +159,19 @@ def test_current_power_does_not_answer_explicit_energy_units(question):
     assert current_power_answer(question, house_entities()) is None
 
 
+@pytest.mark.parametrize("question", [
+    "Was hat die Waschmaschine gerade verbraucht?",
+    "Wie viel Strom hat meine Waschmaschine gerade verbraucht?",
+])
+def test_current_power_does_not_answer_completed_consumption(monkeypatch, tmp_path, question):
+    from homeintent.energy_query import current_power_answer
+
+    assert current_power_answer(question, house_entities()) is None
+    turn = _house(monkeypatch, tmp_path, {}).say(question)
+    assert "1840 Watt" not in turn.speech
+    assert not turn.calls
+
+
 def test_implicit_live_power_requires_a_unique_power_sensor():
     from homeintent.energy_query import current_power_answer
 

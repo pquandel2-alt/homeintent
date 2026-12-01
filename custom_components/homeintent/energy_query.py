@@ -128,6 +128,8 @@ def current_power_answer(text: str, entities: Sequence[EntitySnapshot]) -> str |
     present = set(words)
     if present & _ENERGY_UNITS:
         return None
+    if "verbraucht" in present and present & {"hat", "haben", "habe"}:
+        return None
     device_phrase = None
     if present & _NOW_WORDS:
         if not (present & _LIVE_POWER_VERBS and present & {"wie", "wieviel", "was"}):
