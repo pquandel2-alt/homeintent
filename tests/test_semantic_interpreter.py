@@ -191,7 +191,7 @@ def test_measurement_query_compiles_from_property_and_location_in_free_order():
 
 
 @pytest.mark.parametrize("indexed", [False, True], ids=["snapshot", "registry-index"])
-def test_named_battery_measurement_respects_the_spoken_floor(indexed):
+def test_named_battery_measurement_respects_the_spoken_floor(engine, indexed):
     entities = house_entities()
     target = next(entity for entity in entities if entity.entity_id == "sensor.batterie_rauchmelder_oben")
     elsewhere = replace(target, entity_id="sensor.batterie_rauchmelder_unten", floor_id="erdgeschoss")
@@ -208,6 +208,7 @@ def test_named_battery_measurement_respects_the_spoken_floor(indexed):
 
     wrong_floor = [entity for entity in entities if entity != target] + [elsewhere]
     assert compile_query(wrong_floor) is None
+    assert engine.match(question, wrong_floor) is None
 
     duplicate = replace(target, entity_id="sensor.batterie_rauchmelder_oben_zwei")
     assert compile_query([duplicate, *entities]) is None
@@ -285,7 +286,7 @@ def test_candidate_score_has_central_grounding_and_capability_explanation():
 
 
 @pytest.mark.parametrize("indexed", [False, True], ids=["snapshot", "registry-index"])
-def test_relative_floor_does_not_rank_names_within_that_floor(indexed):
+def test_relative_floor_does_not_rank_names_within_that_floor(engine, indexed):
     entities = house_entities()
     target = next(entity for entity in entities if entity.entity_id == "sensor.batterie_rauchmelder_oben")
     plain = replace(target, entity_id="sensor.batterie_rauchmelder", friendly_name="Batterie Rauchmelder", aliases=())
@@ -298,8 +299,12 @@ def test_relative_floor_does_not_rank_names_within_that_floor(indexed):
     result = SemanticQueryCompiler.compile(question, snapshots, world)
     assert result is not None
     assert result.resolved_entities == [plain]
+    answer = engine.match(question, snapshots)
+    assert answer is not None and answer.plan is None
+    assert answer.command.entities == (plain,)
 
     for candidates in ([plain, with_floor], [with_floor, plain]):
         snapshots = [*others, *candidates]
         world = build_world_model(snapshots, []) if indexed else None
         assert SemanticQueryCompiler.compile(question, snapshots, world) is None
+        assert engine.match(question, snapshots) is None
