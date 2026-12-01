@@ -286,7 +286,8 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
         members = battery_entities(entities)
         if not members:
             return None
-        limit = format_spoken_number(report.threshold)
+        threshold_literal = str(report.threshold)
+        limit = threshold_literal.removesuffix(".0").replace(".", ",")
         missing = "Keine Batterie meldet gerade einen Wert."
         none_low = f"Keine Batterie liegt unter {limit} %."
         names = json.dumps({entity.entity_id: entity.friendly_name for entity in members}, ensure_ascii=False)
@@ -296,7 +297,7 @@ def report_message(report: HealthReport, entities: Sequence[EntitySnapshot]) -> 
             "{% set value = states(entity) | float(-1) %}"
             "{% if 0 <= value <= 100 %}"
             "{% set ns.readable = true %}"
-            "{% if value < " + f"{report.threshold:g}" + " %}"
+            "{% if value < " + threshold_literal + " %}"
             "{% set spoken_value = (value | int) if value == (value | int) else (value | string | replace('.', ',')) %}"
             "{% set ns.items = ns.items + [name ~ ' (' ~ spoken_value ~ ' %)'] %}"
             "{% endif %}{% endif %}{% endfor %}"

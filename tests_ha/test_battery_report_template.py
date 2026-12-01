@@ -1,5 +1,6 @@
 """Check battery reports against Home Assistant's real template engine."""
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.template import Template
 
@@ -38,8 +39,9 @@ async def test_battery_report_reads_valid_live_percentages(hass: HomeAssistant) 
     assert template.async_render() == "Batterien unter 120 %: Leer (0 %), Voll (100 %)"
 
 
-async def test_battery_report_preserves_fractional_readings(hass: HomeAssistant) -> None:
-    report = parse_health_report("Sag mir sonntags um 10 Uhr, welche Batterien unter 20 Prozent liegen.")
+@pytest.mark.parametrize("threshold", ["20", "19,500001"])
+async def test_battery_report_preserves_fractional_readings(hass: HomeAssistant, threshold: str) -> None:
+    report = parse_health_report(f"Sag mir sonntags um 10 Uhr, welche Batterien unter {threshold} Prozent liegen.")
     assert report is not None
     battery = EntitySnapshot("sensor.tuerakku", "Türakku", "sensor", "19.5", device_class="battery")
     message = report_message(report, [battery])
@@ -47,5 +49,5 @@ async def test_battery_report_preserves_fractional_readings(hass: HomeAssistant)
     preview, source = message
     hass.states.async_set(battery.entity_id, battery.state)
 
-    assert preview == "Batterien unter 20 %: Türakku (19,5 %)"
+    assert preview == f"Batterien unter {threshold} %: Türakku (19,5 %)"
     assert Template(source, hass).async_render() == preview
