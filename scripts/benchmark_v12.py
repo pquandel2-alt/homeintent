@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import math
 import statistics
 import sys
 import tempfile
@@ -264,6 +265,14 @@ def main() -> int:
     parser.add_argument("--registry-size", type=int, default=5000)
     parser.add_argument("--max-event-storm-ms", type=float, default=1000.0)
     args = parser.parse_args()
+    if args.iterations < 1:
+        parser.error("--iterations must be at least 1")
+    if args.warmup < 0:
+        parser.error("--warmup must be non-negative")
+    if args.registry_size < 0:
+        parser.error("--registry-size must be non-negative")
+    if not math.isfinite(args.max_event_storm_ms) or args.max_event_storm_ms < 0:
+        parser.error("--max-event-storm-ms must be finite and non-negative")
     budgets = {
         "situation_evaluation": 100.0, "opportunity": 50.0, "priority": 20.0,
         "communication_routing": 20.0, "room_presence": 50.0, "session_lookup": 20.0,
