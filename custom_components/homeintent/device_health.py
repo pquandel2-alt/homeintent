@@ -77,12 +77,12 @@ def _words(text: str) -> list[str]:
         if char.isalnum():
             characters.append(char)
         elif (
-            char in {"-", "−"}
+            char in {"+", "-", "−"}
             and (index == 0 or not folded[index - 1].isalnum())
             and index + 1 < len(folded)
-            and folded[index + 1].isdigit()
+            and (folded[index + 1].isdigit() or folded[index + 1] in {"+", "-", "−"})
         ):
-            characters.append("-")
+            characters.append("-" if char == "−" else char)
         elif (
             char in {",", "."}
             and 0 < index < len(folded) - 1
@@ -135,7 +135,7 @@ def _threshold(words: list[str]) -> float | None:
         if word in {"unter", "weniger"} or (word == "kleiner" and words[index + 1] == "als"):
             number_index = index + (2 if words[index + 1] == "als" else 1)
             follow = words[number_index] if number_index < len(words) else ""
-            digits = follow.removeprefix("-")
+            digits = follow[1:] if follow.startswith(("+", "-")) else follow
             if digits.replace(".", "").isdigit():
                 if words[number_index + 1:number_index + 2] != ["prozent"]:
                     return None

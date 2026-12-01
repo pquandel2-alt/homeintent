@@ -326,7 +326,7 @@ def test_device_health_understands_smaller_than_battery_threshold(unit):
     assert report is not None and report.threshold == 9.5
 
 
-@pytest.mark.parametrize("threshold", ["dreißig Prozent", "abc %"])
+@pytest.mark.parametrize("threshold", ["dreißig Prozent", "abc %", "--5 Prozent", "-+5 %"])
 def test_device_health_does_not_replace_unparsed_threshold_with_default(threshold):
     from homeintent.device_health import answer_health_query, parse_health_report
 
