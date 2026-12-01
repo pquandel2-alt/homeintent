@@ -234,3 +234,16 @@ def test_battery_comparison_rejects_an_overflowing_threshold(engine):
     feedback = engine.failure_feedback(question, [sensor])
     assert feedback is not None
     assert "inf Prozent" not in feedback
+
+
+def test_battery_comparison_feedback_reports_partial_measurements(engine):
+    valid = EntitySnapshot("sensor.valid", "Türakku", "sensor", "75", device_class="battery")
+    missing = EntitySnapshot("sensor.missing", "Fensterakku", "sensor", "unavailable", device_class="battery")
+    question = "Welche Batterien liegen über 90 Prozent?"
+
+    for sensors in ([valid, missing], [missing, valid]):
+        assert engine.match(question, sensors) is None
+        assert engine.failure_feedback(question, sensors) == (
+            "Gerade liegen keine Batterien mit gültigem Messwert über 90 Prozent. "
+            "Für andere Batterien fehlen gültige Werte."
+        )

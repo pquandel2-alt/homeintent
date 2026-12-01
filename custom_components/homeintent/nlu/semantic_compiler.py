@@ -640,7 +640,13 @@ def _compile_comparison_query(
         }[comparator]
         unit = "Grad" if has_temperature else "Prozent"
         spoken = f"{threshold:g}".replace(".", ",")
-        if domain == "sensor" and not any(battery_percentage(entity) is not None for entity in candidates):
+        missing_readings = (
+            sum(battery_percentage(entity) is None for entity in candidates)
+            if domain == "sensor" else 0
+        )
+        if missing_readings:
+            noun = "Batterien mit gültigem Messwert"
+        if missing_readings == len(candidates):
             answer = "Keine der erfassten Batterien meldet gerade einen gültigen Wert."
         elif location is not None:
             from .german_morphology import dative_location_phrase
@@ -649,6 +655,8 @@ def _compile_comparison_query(
             answer = f"{place[:1].upper()}{place[1:]} liegen gerade keine {noun} {relation} {spoken} {unit}."
         else:
             answer = f"Gerade liegen keine {noun} {relation} {spoken} {unit}."
+        if 0 < missing_readings < len(candidates):
+            answer += " Für andere Batterien fehlen gültige Werte."
         return ParseResult(
             frame=SemanticFrame(
                 intent="HassQueryComparison",
