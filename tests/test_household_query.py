@@ -342,3 +342,12 @@ def test_household_battery_answers_exclude_readings_at_default_threshold(questio
 
     assert result is not None and result.plan is None
     assert result.response_text == expected
+
+
+@pytest.mark.parametrize("noun", ["Batterien", "Akkus"])
+def test_household_explicit_threshold_accepts_battery_synonyms(noun):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", "25", device_class="battery")
+    result = match_household_query(f"Welche {noun} sind unter 30 Prozent?", [sensor], NOW)
+
+    assert result is not None and result.plan is None
+    assert result.response_text == "Unter 30 Prozent: Türakku mit 25 Prozent."
