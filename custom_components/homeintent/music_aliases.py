@@ -114,15 +114,14 @@ def _surface_words(text: str) -> tuple[str, ...]:
     return tuple(word.strip(" \"'„“") for word in cleaned.split() if word.strip(" \"'„“"))
 
 
-def _media_type_in(words: Sequence[str]) -> str | None:
-    """Return one explicitly named media type, never an arbitrary first match."""
+def _media_types_in(words: Sequence[str]) -> set[str]:
+    """Collect the distinct media types explicitly named in the alias."""
     canonical = {normalize_for_compare(word) for word in words}
-    matches = tuple(
+    return {
         media_type
         for media_type, markers in _TYPE_PREFIXES.items()
         if canonical & markers
-    )
-    return matches[0] if len(matches) == 1 else None
+    }
 
 
 def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
@@ -176,7 +175,10 @@ def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
         (candidate for candidate, prefixes in _TYPE_PREFIXES.items() if item_head in prefixes),
         None,
     )
-    alias_type = _media_type_in(alias_words)
+    alias_types = _media_types_in(alias_words)
+    if len(alias_types) > 1:
+        return None
+    alias_type = next(iter(alias_types), None)
     if item_type is not None and alias_type is not None and item_type != alias_type:
         return None
     # Natural German often puts the type in the personal name rather than in

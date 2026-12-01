@@ -134,6 +134,25 @@ def test_media_alias_parser_does_not_claim_named_procedures():
 
 
 @pytest.mark.parametrize(
+    ("text", "expected_type"),
+    [
+        ("Merke dir Radio Bob als meinen Rock Sender Album", None),
+        ("Merke dir Bob als meinen Rock Album Sender", None),
+        ("Merke dir Radio Bob als meinen Rock Favoriten", "radio"),
+        ("Merke dir Radio Bob als meinen Rock Radio Sender", "radio"),
+    ],
+)
+def test_media_alias_distinguishes_conflicting_types_from_missing_type(text, expected_type):
+    from homeintent.music_aliases import parse_media_alias_request
+
+    request = parse_media_alias_request(text)
+    if expected_type is None:
+        assert request is None
+    else:
+        assert request is not None and request.media_type == expected_type
+
+
+@pytest.mark.parametrize(
     ("text", "queue_mode"),
     [
         ("Spiel als Nächstes den Titel One im Wohnzimmer.", "next"),
