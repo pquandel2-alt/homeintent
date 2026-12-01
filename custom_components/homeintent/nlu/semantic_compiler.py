@@ -13,6 +13,7 @@ compiler is the safe fallback for natural paraphrases and free word order.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, replace
 
@@ -574,6 +575,8 @@ def _compile_comparison_query(
     comparator = str(next(iter(comparators)))
     domain = next(iter(domains))
     threshold = float(threshold_match.group(0).replace(",", "."))
+    if not math.isfinite(threshold):
+        return None
     has_percent = re.search(r"(?:prozent|%)", text, re.I) is not None
     has_temperature = "temperature" in properties
     has_battery = "battery" in properties

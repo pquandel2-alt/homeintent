@@ -224,3 +224,13 @@ def test_battery_comparison_feedback_distinguishes_missing_readings(engine, stat
 
     assert engine.match(question, [sensor]) is None
     assert engine.failure_feedback(question, [sensor]) == expected
+
+
+def test_battery_comparison_rejects_an_overflowing_threshold(engine):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", "75", device_class="battery")
+    question = f"Welche Batterien liegen über {'9' * 400} Prozent?"
+
+    assert SemanticQueryCompiler.compile(question, [sensor]) is None
+    feedback = engine.failure_feedback(question, [sensor])
+    assert feedback is not None
+    assert "inf Prozent" not in feedback
