@@ -282,3 +282,24 @@ def test_candidate_score_has_central_grounding_and_capability_explanation():
     assert EVIDENCE_WEIGHTS[EvidenceKind.ENTITY] > EVIDENCE_WEIGHTS[EvidenceKind.LEXICON]
     assert explanation[0].endswith(f"{candidate.score:.1f}")
     assert any("exact grounded target" in line for line in explanation)
+
+
+@pytest.mark.parametrize("indexed", [False, True], ids=["snapshot", "registry-index"])
+def test_relative_floor_does_not_rank_names_within_that_floor(indexed):
+    entities = house_entities()
+    target = next(entity for entity in entities if entity.entity_id == "sensor.batterie_rauchmelder_oben")
+    plain = replace(target, entity_id="sensor.batterie_rauchmelder", friendly_name="Batterie Rauchmelder", aliases=())
+    with_floor = replace(target, friendly_name="Batterie Rauchmelder oben", aliases=())
+    others = [entity for entity in entities if entity.entity_id != target.entity_id]
+    question = "Wie ist der Batteriestand vom Rauchmelder oben?"
+
+    snapshots = [*others, plain]
+    world = build_world_model(snapshots, []) if indexed else None
+    result = SemanticQueryCompiler.compile(question, snapshots, world)
+    assert result is not None
+    assert result.resolved_entities == [plain]
+
+    for candidates in ([plain, with_floor], [with_floor, plain]):
+        snapshots = [*others, *candidates]
+        world = build_world_model(snapshots, []) if indexed else None
+        assert SemanticQueryCompiler.compile(question, snapshots, world) is None

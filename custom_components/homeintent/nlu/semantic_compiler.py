@@ -425,6 +425,7 @@ def _compile_measurement_query(
                         normalize_for_compare(label),
                         normalize_for_compare(property_name),
                     }
+                    | ({normalize_for_compare(named_floor[0])} if named_floor is not None else set())
                 ),
                 index=(world_model.entity_index if world_model is not None else None),
             )
