@@ -1249,9 +1249,17 @@ class NluEngine:
             SpeechAct.AUTOMATION, SpeechAct.CONFIRMATION, SpeechAct.CORRECTION,
         } or utterance.modality is Modality.HYPOTHETICAL:
             return None
+        # Interpret need cues on the normalized surface so a leading STT
+        # hesitation cannot hide an interrogative such as "wie".  Keep the
+        # lossless source tokens below for place and registry grounding.
         words = [token.canonical for token in document.tokens if token.is_word]
+        meaning_words = [
+            token.canonical
+            for token in tokenize_language(utterance.normalized_text)
+            if token.is_word
+        ]
         meaning = interpret_need(
-            words, question=document.source_text.rstrip().endswith("?")
+            meaning_words, question=document.source_text.rstrip().endswith("?")
         )
         if meaning is None:
             return None

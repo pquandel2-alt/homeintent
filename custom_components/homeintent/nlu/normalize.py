@@ -59,7 +59,7 @@ _NOW_FILLER_RE = re.compile(
     r"(?<!\bab\s)(?<!\bbis\s)(?<!\bvon\s)\b(?:jetzt|sofort)\b(?!\s+an\b(?=.*\bvon\b))",
     re.IGNORECASE,
 )
-_HESITATION_RE = re.compile(r"(?<!\w)(?:äh+m*|eh+m+)(?!\w)[,;:]?", re.I)
+_HESITATION_RE = re.compile(r"(?<!\w)(?:äh+m*|[eö]h+m+)(?!\w)[,;:]?", re.I)
 _LEADING_DISCOURSE_FILLER_RE = re.compile(
     r"^\s*(?:(?:also|okay|ok|gut|nun|na\s+gut)\s*[,;:]?\s+)+", re.I
 )
