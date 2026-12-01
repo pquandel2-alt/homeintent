@@ -362,3 +362,11 @@ def test_battery_comparison_does_not_guess_between_two_thresholds(thresholds):
     question = f"Welche Batterien liegen unter {thresholds}?"
 
     assert SemanticQueryCompiler.compile(question, [sensor]) is None
+
+
+@pytest.mark.parametrize("threshold", ["1e-5", "20,5,5", "--5"])
+def test_battery_comparison_does_not_read_suffix_of_invalid_threshold(threshold):
+    sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", "0", device_class="battery")
+    question = f"Welche Batterien liegen unter {threshold} Prozent?"
+
+    assert SemanticQueryCompiler.compile(question, [sensor]) is None
