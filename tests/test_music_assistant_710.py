@@ -152,6 +152,29 @@ def test_media_alias_keeps_structure_words_inside_quoted_titles(title, expected_
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        "Merke dir als meinen Lieblings Sender",
+        'Merke dir "" als meinen Lieblings Sender',
+        "Merke dir Radio Bob auf als meinen Lieblings Sender",
+        'Merke dir "Queen" auf als meinen Lieblings Künstler',
+    ],
+)
+def test_media_alias_requires_a_title_and_complete_instance_scope(text):
+    from homeintent.music_aliases import parse_media_alias_request
+
+    assert parse_media_alias_request(text) is None
+
+
+def test_media_alias_recognizes_instance_after_a_quoted_single_word_title():
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        'Merke dir "Queen" auf Studio als meinen Lieblings Künstler'
+    ) == MediaAliasRequest("create", "Lieblings Künstler", "Queen", "artist", "Studio")
+
+
+@pytest.mark.parametrize(
     ("text", "expected_type"),
     [
         ("Merke dir Radio Bob als meinen Rock Sender Album", None),
