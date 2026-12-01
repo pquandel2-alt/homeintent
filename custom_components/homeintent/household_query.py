@@ -146,11 +146,12 @@ def _battery_limit(tokens: list[Word]) -> int | None:
         if length is None:
             continue
         number = index + length
-        if (
-            number + 1 < len(tokens) and tokens[number].key.isdecimal() and len(tokens[number].key) <= 3
-            and tokens[number + 1].key == "prozent"
-        ):
-            return int(tokens[number].key)
+        if number + 1 >= len(tokens) or tokens[number + 1].key != "prozent":
+            continue
+        threshold = tokens[number].key.replace("−", "-")
+        digits = threshold.removeprefix("-")
+        if digits.isdecimal() and len(digits) <= 3:
+            return int(threshold)
     return None
 
 

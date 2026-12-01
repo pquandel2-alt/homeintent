@@ -256,3 +256,12 @@ def test_household_problem_overview_flags_invalid_battery_readings(state):
 
     assert result is not None and result.plan is None
     assert result.response_text == "Keine gültigen Batteriewerte: Türakku."
+
+
+@pytest.mark.parametrize("minus", ["-", "−"])
+def test_household_battery_query_preserves_negative_threshold(minus):
+    sensor = EntitySnapshot("sensor.empty", "Leerer Akku", "sensor", "0", device_class="battery")
+    result = match_household_query(f"Welche Batterien sind unter {minus}10 Prozent?", [sensor], NOW)
+
+    assert result is not None and result.plan is None
+    assert result.response_text == "Keine bekannte Batterie liegt unter -10 Prozent."
