@@ -221,3 +221,17 @@ def test_household_battery_query_keeps_threshold_separate_from_valid_range(limit
 
     assert result is not None and result.plan is None
     assert result.response_text == expected
+
+
+@pytest.mark.parametrize(("threshold", "expected"), [
+    ("²⁰", None),
+    ("٢٠", "Unter 20 Prozent: Fernbedienung Batterie mit 12 Prozent."),
+])
+def test_household_battery_threshold_requires_decimal_digits(threshold, expected):
+    result = match_household_query(f"Welche Batterien sind unter {threshold} Prozent?", ENTITIES, NOW)
+
+    if expected is None:
+        assert result is None
+    else:
+        assert result is not None and result.plan is None
+        assert result.response_text == expected

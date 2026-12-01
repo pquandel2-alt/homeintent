@@ -146,7 +146,7 @@ def _battery_limit(tokens: list[Word]) -> int | None:
             continue
         number = index + length
         if (
-            number + 1 < len(tokens) and tokens[number].key.isdigit() and len(tokens[number].key) <= 3
+            number + 1 < len(tokens) and tokens[number].key.isdecimal() and len(tokens[number].key) <= 3
             and tokens[number + 1].key == "prozent"
         ):
             return int(tokens[number].key)
