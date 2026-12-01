@@ -356,7 +356,7 @@ def test_battery_comparison_uses_percentage_after_numbered_room():
     assert result.resolved_entities == [sensor]
 
 
-@pytest.mark.parametrize("thresholds", ["20 Prozent oder 30 Prozent", "30 % oder 20 %"])
+@pytest.mark.parametrize("thresholds", ["20 Prozent oder 30 Prozent", "30 % oder 20 %", "20 oder 30 Prozent"])
 def test_battery_comparison_does_not_guess_between_two_thresholds(thresholds):
     sensor = EntitySnapshot("sensor.battery", "Türakku", "sensor", "10", device_class="battery")
     question = f"Welche Batterien liegen unter {thresholds}?"

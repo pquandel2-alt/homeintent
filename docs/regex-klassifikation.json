@@ -1603,7 +1603,7 @@
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/device_health.py::has_multiple_battery_thresholds::411021e87f",
+   "id": "custom_components/homeintent/device_health.py::has_multiple_battery_thresholds::a8f446f5e6",
    "datei": "custom_components/homeintent/device_health.py",
    "bereich": "has_multiple_battery_thresholds",
    "klasse": "LEXICAL",

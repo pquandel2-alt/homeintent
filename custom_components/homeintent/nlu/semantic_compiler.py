@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, replace
 
 from ..areas import AreaSnapshot
-from ..device_health import battery_percentage, format_battery_percentage
+from ..device_health import battery_percentage, format_battery_percentage, has_multiple_battery_thresholds
 from ..entities import (
     EntityIndex,
     EntitySnapshot,
@@ -570,10 +570,9 @@ def _compile_comparison_query(
     if not domains and re.search(r"\b(?:räume?|heizungen?|thermostate?)\b", text, re.I):
         domains = {"climate"}
     if "battery" in properties:
-        thresholds = list(re.finditer(r"(?<!\w)[−-]?\d+(?:[,.]\d+)?\s*(?=prozent\b|%)", text, re.I))
-        if len(thresholds) != 1:
+        if has_multiple_battery_thresholds(text):
             return None
-        threshold_match = thresholds[0]
+        threshold_match = re.search(r"(?<!\w)[−-]?\d+(?:[,.]\d+)?\s*(?=prozent\b|%)", text, re.I)
     else:
         threshold_match = re.search(r"(?<!\w)[−-]?\d+(?:[,.]\d+)?\b", text)
     if len(comparators) != 1 or len(domains) != 1 or threshold_match is None:

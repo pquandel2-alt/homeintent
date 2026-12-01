@@ -296,7 +296,7 @@ def test_battery_query_preserves_reading_and_threshold_precision(threshold, expe
     assert answer_health_query(f"Zeig welche Batterien unter {threshold} Prozent liegen", [sensor]) == expected
 
 
-@pytest.mark.parametrize("thresholds", ["20 Prozent oder 30 Prozent", "30,5 % oder 20 Prozent"])
+@pytest.mark.parametrize("thresholds", ["20 Prozent oder 30 Prozent", "30,5 % oder 20 Prozent", "20 oder 30 Prozent"])
 def test_device_health_rejects_multiple_battery_thresholds(thresholds):
     from homeintent.device_health import answer_health_query, parse_health_report
 

@@ -123,7 +123,10 @@ def _german_list(values: Sequence[str]) -> str:
 
 
 def has_multiple_battery_thresholds(text: str) -> bool:
-    return len(re.findall(r"\d\s*(?:prozent\b|%)", text, re.I)) > 1
+    return len(re.findall(
+        r"\d\s*(?:prozent\b|%|(?=(?:oder|und)\s+[−-]?\d+(?:[,.]\d+)?\s*(?:prozent\b|%)))",
+        text, re.I,
+    )) > 1
 
 
 def _threshold(words: list[str]) -> float | None:
