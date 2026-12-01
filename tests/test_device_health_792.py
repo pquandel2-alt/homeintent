@@ -362,3 +362,12 @@ def test_battery_report_accepts_spoken_clock_time(monkeypatch, tmp_path, clock):
     assert "07:30 Uhr" in turn.speech
     assert offers_setup(turn.speech)
     assert house.automations() == []
+
+
+@pytest.mark.parametrize("times", ["um 7 Uhr oder um 8 Uhr", "um acht Uhr dreißig oder um halb acht"])
+def test_battery_report_does_not_choose_between_two_times(times):
+    from homeintent.device_health import parse_health_report
+
+    assert parse_health_report(
+        f"Sag mir sonntags {times}, welche Batterien unter 20 Prozent liegen."
+    ) is None

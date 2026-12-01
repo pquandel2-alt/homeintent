@@ -297,9 +297,10 @@ def parse_health_report(text: str) -> HealthReport | None:
         kind = "unavailable"
     else:
         return None
-    clock = _CLOCK_RE.search(normalize_clock_expressions(text))
-    hour = int(clock.group("hour")) if clock is not None else None
-    minute = int(clock.group("minute") or 0) if clock is not None else 0
+    clocks = _CLOCK_RE.findall(normalize_clock_expressions(text))
+    if len(clocks) > 1:
+        return None
+    hour, minute = (int(clocks[0][0]), int(clocks[0][1] or 0)) if clocks else (None, 0)
     if hour is not None and not (0 <= hour <= 23 and 0 <= minute <= 59):
         return None
     threshold = _threshold(words)
