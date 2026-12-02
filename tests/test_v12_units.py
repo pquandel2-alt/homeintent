@@ -85,6 +85,8 @@ from homeintent.proactive_model import AutoOperator
     ("in 999 stunden", ProposalChoice.LATER, 720),
     ("in 1000 Minuten", ProposalChoice.LATER, 720),
     ("in 0005 Minuten", ProposalChoice.LATER, 5),
+    ("in ١5 Minuten", ProposalChoice.LATER, 15),
+    ("in ٠٠٠٥ Minuten", ProposalChoice.LATER, 5),
     pytest.param(f"in {'9' * 5000} Stunden", ProposalChoice.LATER, 720, id="oversized-hours"),
 ])
 def test_reply_classification(text, choice, minutes):
@@ -99,6 +101,7 @@ def test_reply_classification(text, choice, minutes):
     "Lösche alle Timer.", "Mach das Licht an", "Ja und mach auch das Licht im Flur an bitte jetzt sofort",
     "Nudeln", "egal", "ohne Namen", "Erinnere mich morgen an den Müll", "Wie spät ist es?",
     "In -5 Minuten.", "In − 5 Minuten.", "Frag mich in -1000 Stunden nochmal.",
+    "In −٥ Minuten.",
     "In einer halben Stunde das Licht ausschalten."
     "In einer Viertelstunde das Licht ausschalten.",
     "In anderthalb Stunden das Licht ausschalten.",

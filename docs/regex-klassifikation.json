@@ -4851,14 +4851,14 @@
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::7b1213c340",
+   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::145d9b6d43",
    "datei": "custom_components/homeintent/proactive_session.py",
    "bereich": "classify_proposal_reply",
    "klasse": "STRUCTURAL",
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::ee3f16690d",
+   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::1c03d11bf3",
    "datei": "custom_components/homeintent/proactive_session.py",
    "bereich": "classify_proposal_reply",
    "klasse": "STRUCTURAL",

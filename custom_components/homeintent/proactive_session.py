@@ -24,6 +24,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Mapping, Sequence, cast
+from unicodedata import decimal
 
 from .entities import normalize_for_compare
 from .proactive_model import (
@@ -105,7 +106,7 @@ class ProposalReply:
 def classify_proposal_reply(text: str) -> ProposalReply | None:
     """Recognize complete replies using fixed phrases and the snooze grammar."""
     normalized = normalize_for_compare(text)
-    normalized = re.sub(r"[^a-z0-9 ]+", " ", normalized)
+    normalized = re.sub(r"[^a-z\d ]+", " ", normalized)
     normalized = " ".join(normalized.split())
     if not normalized:
         return None
@@ -118,13 +119,15 @@ def classify_proposal_reply(text: str) -> ProposalReply | None:
     if normalized in _LATER:
         return ProposalReply(ProposalChoice.LATER, DEFAULT_SNOOZE)
     match = _LATER_MINUTES_RE.fullmatch(normalized)
-    if match is not None and not re.search(r"[-−]\s*[0-9]", text):
+    if match is not None and not re.search(r"[-−]\s*\d", text):
         fraction = match.group("fraction")
         if fraction:
             return ProposalReply(ProposalChoice.LATER, timedelta(minutes=_FRACTION_MINUTES[fraction]))
         raw = match.group("n")
         unit = timedelta(hours=1) if match.group("unit").startswith("stunde") else timedelta(minutes=1)
         if raw.isdecimal():
+            if not raw.isascii():
+                raw = "".join(str(decimal(digit)) for digit in raw)
             digits = raw.lstrip("0") or "0"
             maximum = MAX_SNOOZE // unit
             amount = int(digits) if len(digits) <= len(str(maximum)) else maximum
