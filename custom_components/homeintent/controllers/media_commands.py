@@ -447,9 +447,11 @@ class MediaCommandSupport:
              if field.place is not None and field.place.kind in {PlaceKind.AREA, PlaceKind.FLOOR}),
             None,
         )
+        expected_config_entry_id = pending.config_entry_id
         if pending.stage == "player":
-            candidates = [entity for entity in entities if entity.entity_id in pending.player_ids]
-            if len(candidates) != len(pending.player_ids):
+            player_options = dict(pending.player_options)
+            candidates = [entity for entity in entities if entity.entity_id in player_options]
+            if len(candidates) != len(player_options):
                 self._runtime.dialog_manager.cancel(user_input.conversation_id, task.task_id)
                 availability = (
                     "Mindestens einer der angebotenen Lautsprecher ist nicht mehr verfügbar."
@@ -467,6 +469,7 @@ class MediaCommandSupport:
             ]
             if len(matches) == 1:
                 chosen = matches[0]
+                expected_config_entry_id = player_options[chosen.entity_id]
         elif pending.stage == "media_type" and pending.player_id is not None:
             type_text = list(user_input.text)
             for field in fields:
@@ -514,7 +517,7 @@ class MediaCommandSupport:
                 user_input, response,
                 "Der ausgewählte Lautsprecher ist gerade nicht verfügbar.",
             )
-        if pending.stage == "media_type" and chosen.config_entry_id != pending.config_entry_id:
+        if chosen.config_entry_id != expected_config_entry_id:
             return self._answer(
                 user_input,
                 response,

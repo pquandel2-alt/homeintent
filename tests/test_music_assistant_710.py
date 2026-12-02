@@ -1430,7 +1430,8 @@ def test_media_type_reply_does_not_ignore_an_unoffered_type(monkeypatch, reply):
 
 
 @pytest.mark.parametrize("changes_instance", [False, True])
-def test_media_type_reply_keeps_original_music_assistant_instance(monkeypatch, changes_instance):
+@pytest.mark.parametrize("stage", ["media_type", "player"])
+def test_radio_reply_keeps_original_music_assistant_instance(monkeypatch, changes_instance, stage):
     from _testhaus import HouseConversation
 
     player = _player()
@@ -1442,12 +1443,16 @@ def test_media_type_reply_keeps_original_music_assistant_instance(monkeypatch, c
         radio=[{"name": "Energy", "uri": "library://radio/energy"}],
     )
 
-    first = house.say("Spiele Energy im Wohnzimmer")
-    assert "Welche meinst du?" in first.speech
+    if stage == "media_type":
+        assert "Welche meinst du?" in house.say("Spiele Energy im Wohnzimmer").speech
+        reply = "Den Sender"
+    else:
+        assert "Welches Gerät" in house.say("Spiele den Sender Energy").speech
+        reply = "Im Wohnzimmer"
     if changes_instance:
         house.entities[0] = replace(player, config_entry_id="other-instance")
 
-    second = house.say("Den Sender")
+    second = house.say(reply)
     if changes_instance:
         assert not second.calls
         assert "Music-Assistant-Instanz" in second.speech

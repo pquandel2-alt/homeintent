@@ -150,7 +150,7 @@ class PendingMusicAssistant:
 
     stage: str  # player | media_type
     request: MediaRequest
-    player_ids: tuple[str, ...] = ()
+    player_options: tuple[tuple[str, str | None], ...] = ()
     player_id: str | None = None
     media_types: tuple[str, ...] = ()
     config_entry_id: str | None = None
@@ -404,7 +404,11 @@ async def async_resolve_music_assistant(
     if target.player is None:
         pending = (
             PendingMusicAssistant(
-                "player", request, player_ids=tuple(item.entity_id for item in target.candidates)
+                "player",
+                request,
+                player_options=tuple(
+                    (item.entity_id, item.config_entry_id) for item in target.candidates
+                ),
             )
             if target.question and target.candidates else None
         )
