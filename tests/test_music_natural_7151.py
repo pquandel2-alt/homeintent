@@ -370,3 +370,33 @@ def test_radio_dialog_disambiguates_shared_alias_by_room(monkeypatch, reply):
     assert selected.calls[-1][:2] == ("music_assistant", "play_media")
     assert selected.calls[-1][2]["entity_id"] == studio.entity_id
     assert selected.calls[-1][2]["media_id"] == "library://radio/wdr2"
+
+
+@pytest.mark.parametrize("unavailable_state", ["unavailable", "unknown"])
+def test_radio_does_not_replace_an_unavailable_namesake(monkeypatch, unavailable_state):
+    studio = _studio_player(friendly_name="Nord-Box", aliases=(), state=unavailable_state)
+    kitchen = _studio_player(
+        entity_id="media_player.ma_kueche",
+        friendly_name="Nord-Box",
+        aliases=(),
+        area_id="kueche",
+        area_name="Küche",
+    )
+    house = HouseConversation(monkeypatch, entities=[studio, kitchen])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "WDR 2", "uri": "library://radio/wdr2"}]
+    )
+
+    ambiguous = house.say("Spiele den Sender WDR 2 auf Nord Box")
+    unavailable = house.say("Spiel es im Polraum")
+    available = house.say("Spiele den Sender WDR 2 auf Nord Box in der Küche")
+
+    assert not ambiguous.calls
+    assert "Nord-Box (Polraum)" in ambiguous.speech
+    assert "Nord-Box (Küche)" in ambiguous.speech
+    assert not unavailable.calls
+    assert "nicht verfügbar" in unavailable.speech
+    assert available.calls[-1][:2] == ("music_assistant", "play_media")
+    assert available.calls[-1][2]["entity_id"] == kitchen.entity_id

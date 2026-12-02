@@ -481,6 +481,11 @@ class MediaCommandSupport:
                 "Bitte nenne den Player oder Medientyp.",
             )
         self._runtime.dialog_manager.cancel(user_input.conversation_id, task.task_id)
+        if chosen.state in {"unavailable", "unknown"}:
+            return self._answer(
+                user_input, response,
+                "Der ausgewählte Lautsprecher ist gerade nicht verfügbar.",
+            )
         resolved = await async_resolve_music_assistant(
             self.hass,
             request,

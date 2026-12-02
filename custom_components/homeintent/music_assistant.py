@@ -362,16 +362,21 @@ async def async_resolve_music_assistant(
     named = named_playback_players(
         request, [entity for entity in entities if entity.domain == "media_player"]
     )
-    if named and all(player.state in {"unavailable", "unknown"} for player in named):
-        return MusicAssistantResolution(
-            None, "Der genannte Lautsprecher ist gerade nicht verfügbar."
-        )
-
+    # Resolve identity before availability. Dropping an explicitly named
+    # offline player would silently choose an available namesake.
+    unavailable_named = [
+        player for player in named if player.state in {"unavailable", "unknown"}
+    ]
     all_target = resolve_media_player(
-        request, usable, satellite_area_id=satellite_area_id, match_source_lists=False,
+        request, [*usable, *unavailable_named],
+        satellite_area_id=satellite_area_id, match_source_lists=False,
         named_players=named,
     )
     player = all_target.player
+    if player in unavailable_named or (named and len(named) == len(unavailable_named)):
+        return MusicAssistantResolution(
+            None, "Der genannte Lautsprecher ist gerade nicht verfügbar."
+        )
     target = all_target
     # Keep explicit names grounded in the full registry. Resolving them again
     # against only MA players can promote a shorter, overlapping name.
