@@ -92,7 +92,8 @@ def test_natural_radio_commands_search_then_play_exact_station(monkeypatch, text
     assert turn.calls[-1][2]["entity_id"] == player.entity_id
 
 
-def test_explicit_native_sonos_name_links_to_unique_ma_player_in_same_area(monkeypatch):
+@pytest.mark.parametrize("state", ["idle", "unavailable"])
+def test_explicit_native_sonos_name_links_to_unique_ma_player_in_same_area(monkeypatch, state):
     native = _studio_player(
         entity_id="media_player.sonos_studio",
         integration="sonos",
@@ -100,6 +101,7 @@ def test_explicit_native_sonos_name_links_to_unique_ma_player_in_same_area(monke
     )
     ma_player = _studio_player(
         friendly_name="Studio via Music Assistant",
+        state=state,
         aliases=(),
     )
     house = HouseConversation(monkeypatch, entities=[native, ma_player])
@@ -111,8 +113,12 @@ def test_explicit_native_sonos_name_links_to_unique_ma_player_in_same_area(monke
 
     turn = house.say("Spiele 1live über den Studio-Lautsprecher")
 
-    assert turn.calls[-1][:2] == ("music_assistant", "play_media")
-    assert turn.calls[-1][2]["entity_id"] == ma_player.entity_id
+    if state == "unavailable":
+        assert "nicht verfügbar" in turn.speech
+        assert not turn.calls
+    else:
+        assert turn.calls[-1][:2] == ("music_assistant", "play_media")
+        assert turn.calls[-1][2]["entity_id"] == ma_player.entity_id
 
 
 @pytest.mark.parametrize(
@@ -184,7 +190,8 @@ def test_registry_name_plus_genus_never_merges_a_second_registry_target():
     assert coverage.conflicts == ("target",)
 
 
-def test_native_sonos_mapping_never_guesses_between_two_ma_players(monkeypatch):
+@pytest.mark.parametrize("second_state", ["idle", "unavailable", "unknown"])
+def test_native_sonos_mapping_never_guesses_between_two_ma_players(monkeypatch, second_state):
     native = _studio_player(
         entity_id="media_player.sonos_studio",
         integration="sonos",
@@ -194,6 +201,7 @@ def test_native_sonos_mapping_never_guesses_between_two_ma_players(monkeypatch):
     second = _studio_player(
         entity_id="media_player.ma_studio_rechts",
         friendly_name="MA Studio rechts",
+        state=second_state,
         aliases=(),
     )
     house = HouseConversation(monkeypatch, entities=[native, first, second])
@@ -203,7 +211,7 @@ def test_native_sonos_mapping_never_guesses_between_two_ma_players(monkeypatch):
     turn = house.say("Spiele 1live über den Studio-Lautsprecher")
 
     assert "mehrere Music-Assistant-Player" in turn.speech
-    assert not any(call[:2] == ("music_assistant", "play_media") for call in turn.calls)
+    assert not turn.calls
 
 
 def test_unknown_location_tail_is_residue_and_never_part_of_station_name():

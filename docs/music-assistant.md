@@ -61,7 +61,10 @@ die Antwort beispielsweise „auf West Box“. Die Wiedergabe bleibt aus.
 Home Assistant kann denselben Sonos-Lautsprecher als native Sonos-Entity und
 als Music-Assistant-Player zeigen. Nennt die Äußerung ausdrücklich die native
 Entity, darf HomeIntent sie nur dann auf Music Assistant abbilden, wenn beide
-im selben HA-Bereich liegen und dort genau ein verfügbarer MA-Player existiert.
+im selben HA-Bereich liegen und dort genau ein MA-Player existiert.
+Ist dieser Player gerade nicht verfügbar, bleibt die Wiedergabe aus.
+Bei mehreren Playern zählen auch vorübergehend nicht verfügbare Geräte
+für die Rückfrage.
 Ohne Bereich oder bei mehreren Gegenstücken wird nicht geraten. Ein direkt
 genannter MA-Player, ein eindeutig genannter Bereich und die aktuelle
 Satellitenzuordnung behalten ihre bestehende, streng eindeutige Zielauflösung.

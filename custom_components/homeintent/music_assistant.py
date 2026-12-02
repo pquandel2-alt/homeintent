@@ -393,14 +393,23 @@ async def async_resolve_music_assistant(
     elif player is not None and player in named and player.integration != DOMAIN:
         # Home Assistant exposes a native Sonos entity and a Music Assistant
         # player separately.  We link them only with explicit spoken native
-        # identity plus exactly one available MA player in that same area.
-        # With no area or several MA players we ask/refuse instead of guessing.
+        # identity plus exactly one MA player in that same area. An offline
+        # counterpart still makes the choice ambiguous.
         counterparts = [
-            candidate for candidate in ma_players
-            if player.area_id is not None and candidate.area_id == player.area_id
+            candidate for candidate in entities
+            if candidate.domain == "media_player"
+            and candidate.integration == DOMAIN
+            and candidate.config_entry_id
+            and player.area_id is not None
+            and candidate.area_id == player.area_id
         ]
         if len(counterparts) == 1:
-            target = MediaPlayerResolution(counterparts[0])
+            counterpart = counterparts[0]
+            if counterpart.state in {"unavailable", "unknown"}:
+                return MusicAssistantResolution(
+                    None, "Der zugeordnete Music-Assistant-Player ist gerade nicht verfügbar."
+                )
+            target = MediaPlayerResolution(counterpart)
         elif len(counterparts) > 1:
             target = MediaPlayerResolution(
                 None,
