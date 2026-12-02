@@ -473,6 +473,14 @@ class MediaCommandSupport:
                     ),
                     None,
                 )
+                if chosen is None:
+                    self._runtime.dialog_manager.cancel(user_input.conversation_id, task.task_id)
+                    return self._answer(
+                        user_input,
+                        response,
+                        "Der ursprünglich gewählte Lautsprecher ist nicht mehr verfügbar. "
+                        "Bitte nenne Sender und Ziel erneut.",
+                    )
         if chosen is not None and (
             (named_ids and chosen.entity_id not in named_ids)
             or (place is not None and not place.contains(chosen))

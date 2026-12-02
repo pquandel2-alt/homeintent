@@ -1455,3 +1455,31 @@ def test_media_type_reply_keeps_original_music_assistant_instance(monkeypatch, c
         assert second.calls[0][2]["config_entry_id"] == player.config_entry_id
         assert second.calls[-1][:2] == ("music_assistant", "play_media")
         assert second.calls[-1][2]["media_id"] == "library://radio/energy"
+
+
+def test_media_type_dialog_expires_when_original_player_disappears(monkeypatch):
+    from _testhaus import HouseConversation
+
+    player = _player()
+    other = replace(
+        _player("media_player.kueche", area="Küche"),
+        area_id="kitchen", friendly_name="Küchenbox",
+    )
+    house = HouseConversation(monkeypatch, entities=[player, other])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        tracks=[{"name": "Energy", "uri": "library://track/energy"}],
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    assert "Welche meinst du?" in house.say("Spiele Energy im Wohnzimmer").speech
+    house.entities.remove(player)
+    missing = house.say("Den Sender")
+
+    assert not missing.calls
+    assert "Lautsprecher" in missing.speech
+    assert "erneut" in missing.speech
+
+    house.entities.append(player)
+    assert not house.say("Den Sender").calls
