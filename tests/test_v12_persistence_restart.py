@@ -124,6 +124,31 @@ def test_restart_preserves_proposal_snooze_deadline(tmp_path, downtime_minutes):
     asyncio.run(scenario())
 
 
+def test_restart_skips_expired_snooze_when_garage_closed_during_downtime(tmp_path):
+    world = _world(tmp_path)
+
+    async def scenario():
+        await world.change("cover.garage", "open")
+        await world.ports.advance(timedelta(minutes=15))
+        reply = await world.engine.async_handle_reply(
+            "Frag mich in 15min erneut.", user_id="philipp", device_id="dev_living", is_admin=True,
+        )
+        assert reply is not None and "15 Minuten" in reply.speech
+
+        restarted = _restart(tmp_path, world)
+        restarted.ports.clock += timedelta(minutes=16)
+        restarted.ports.states["cover.garage"] = replace(restarted.ports.states["cover.garage"], state="closed")
+        await restarted.engine.async_restore()
+        await restarted.ports.advance(timedelta(minutes=1))
+
+        situation = restarted.engine.situations.get("entry_left_open:cover.garage")
+        assert situation is not None and situation.state is SituationState.RESOLVED
+        assert restarted.ports.delivered == []
+        assert restarted.sink.device_calls == []
+
+    asyncio.run(scenario())
+
+
 def test_restart_revalidates_live_state_and_cancels_stale_proposals(tmp_path):
     world = _world(tmp_path)
 
