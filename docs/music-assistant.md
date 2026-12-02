@@ -205,6 +205,22 @@ anlegen und einen lokalen Testprovider mit lokalen Testmedien verwenden. Dann:
 6. Player-Rückfrage, Ortskorrektur, Abbruch und unabhängigen Themenwechsel wie
    oben beschrieben prüfen.
 
+Für die Lautsprecherauswahl zwei freigegebene Player in verschiedenen Bereichen
+einer separaten Testinstallation verwenden. Einen bekannten Radiosender und die
+folgenden Beispielnamen bei Bedarf durch die Testdaten ersetzen.
+
+| Vorbereitung und Befehl | Erwartetes Ergebnis |
+| --- | --- |
+| Ein Player hat den Alias „Nord-Box“, der andere „Nord“. „Spiele den Sender WDR zwei auf Nord Box.“ | Der Ton kommt nur aus der Nord-Box. Im Wiedergabeaufruf steht deren Entity-ID. |
+| Beide Player haben den Alias „Nord-Box“, einer steht in der Küche. „Spiele den Sender WDR zwei auf Nord Box.“ | HomeIntent nennt beide Bereiche. Vor der Antwort gibt es keine Music-Assistant-Suche oder Wiedergabe. Auf „In der Küche“ startet nur der Player in der Küche. |
+| „Spiele den Sender WDR zwei auf West Box.“ Der Name ist in der Testinstallation unbekannt. | Die Antwort nennt „West Box“. Beide Player bleiben stumm und es gibt keinen Music-Assistant-Aufruf. |
+| Der einzige Player mit Alias „Nord-Box“ ist nicht verfügbar. „Spiele den Sender WDR zwei auf Nord Box.“ | HomeIntent meldet die Nichtverfügbarkeit. Der andere Player bleibt stumm. |
+
+Vor jedem Fall beide Player stoppen. Für die Abnahme den gesprochenen Befehl,
+die Antwort, die angesprochene Entity-ID und den tatsächlich hörbaren Player
+festhalten. Bei den Fehlerfällen zusätzlich prüfen, ob eine Suche oder ein
+Wiedergabeaufruf erfolgte.
+
 Private URLs, Tokens und vollständige Serviceantworten gehören nicht ins Log.
 
 Explizite Queue-Angaben werden als geschlossene Planwerte behandelt:
