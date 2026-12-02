@@ -451,3 +451,26 @@ def test_radio_source_options_do_not_leak_from_speaker_names(
     assert turn.calls[0][2]["library_only"] is library_only
     assert turn.calls[-1][:2] == ("music_assistant", "play_media")
     assert turn.calls[-1][2]["entity_id"] == player.entity_id
+
+
+@pytest.mark.parametrize("namesake", [False, True])
+def test_explicit_station_name_is_not_treated_as_a_speaker(monkeypatch, namesake):
+    studio = _studio_player()
+    entities = [studio]
+    if namesake:
+        entities.append(_studio_player(
+            entity_id="media_player.energy", friendly_name="Energy", aliases=(),
+        ))
+    house = HouseConversation(monkeypatch, entities=entities)
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    turn = house.say("Spiele den Sender Energy auf dem Studiolautsprecher")
+
+    assert turn.calls, turn.speech
+    assert turn.calls[0][2]["name"] == "Energy"
+    assert turn.calls[-1][:2] == ("music_assistant", "play_media")
+    assert turn.calls[-1][2]["entity_id"] == studio.entity_id

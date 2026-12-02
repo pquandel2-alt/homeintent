@@ -404,6 +404,10 @@ def _parse_play_request(
         # leading ``Radio`` in ``Radio Energy`` remains part of the source so
         # exact library grounding can decide whether that is its real name.
         first = min(positions, default=-1)
+        # An explicit station marker makes a following registry namesake
+        # part of the source. A target preposition still binds the device.
+        if registry_media and first > 0 and words[first - 1] in _TYPE_MARKERS["radio"]:
+            continue
         preceded_by_target_preposition = (
             first > 0 and words[first - 1] in PLAY_NAME_STOPS
         )
