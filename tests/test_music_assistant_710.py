@@ -154,6 +154,45 @@ def test_media_alias_keeps_structure_words_inside_quoted_titles(title, expected_
     assert parse_media_alias_request('Merke dir "Musik als Medizin als meinen Sender') is None
 
 
+@pytest.mark.parametrize("title", ['"Radio Gaga"', "„Radio Gaga“"])
+def test_media_alias_does_not_infer_type_from_quoted_title(title):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f"Merke dir {title} als meinen Lieblings Titel"
+    ) == MediaAliasRequest("create", "Lieblings Titel", "Radio Gaga", "track")
+    assert parse_media_alias_request(f"Merke dir {title} als meinen Favoriten") is None
+
+
+@pytest.mark.parametrize("possessive", ["", "meinen "])
+def test_media_alias_ignores_type_words_inside_quoted_alias(possessive):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f'Merke dir "Radio Gaga" als {possessive}„Radio Abend“ Titel'
+    ) == MediaAliasRequest("create", "Radio Abend Titel", "Radio Gaga", "track")
+    assert parse_media_alias_request(
+        f'Merke dir "Radio Gaga" als {possessive}„Radio Abend“'
+    ) is None
+
+
+@pytest.mark.parametrize("alias", ['"Mein Abend" Sender', 'meinen „Mein Abend“ Sender'])
+def test_media_alias_preserves_possessive_inside_quoted_name(alias):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f'Merke dir "Radio Bob" als {alias}'
+    ) == MediaAliasRequest("create", "Mein Abend Sender", "Radio Bob", "radio")
+
+
+@pytest.mark.parametrize("title", ['"\'Round Midnight"', "„'Round Midnight“"])
+def test_media_alias_preserves_literal_apostrophes_in_quoted_titles(title):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f"Merke dir {title} als meinen Lieblings Titel"
+    ) == MediaAliasRequest("create", "Lieblings Titel", "'Round Midnight", "track")
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -1312,43 +1351,3 @@ def test_new_transport_command_replaces_open_media_type_dialog(monkeypatch):
     stopped = house.say("Pausiere das Radio im Wohnzimmer.")
 
     assert stopped.calls[-1][:2] == ("media_player", "media_pause")
-
-
-@pytest.mark.parametrize("title", ['"Radio Gaga"', "„Radio Gaga“"])
-def test_media_alias_does_not_infer_type_from_quoted_title(title):
-    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
-
-    assert parse_media_alias_request(
-        f"Merke dir {title} als meinen Lieblings Titel"
-    ) == MediaAliasRequest("create", "Lieblings Titel", "Radio Gaga", "track")
-    assert parse_media_alias_request(f"Merke dir {title} als meinen Favoriten") is None
-
-
-@pytest.mark.parametrize("possessive", ["", "meinen "])
-def test_media_alias_ignores_type_words_inside_quoted_alias(possessive):
-    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
-
-    assert parse_media_alias_request(
-        f'Merke dir "Radio Gaga" als {possessive}„Radio Abend“ Titel'
-    ) == MediaAliasRequest("create", "Radio Abend Titel", "Radio Gaga", "track")
-    assert parse_media_alias_request(
-        f'Merke dir "Radio Gaga" als {possessive}„Radio Abend“'
-    ) is None
-
-
-@pytest.mark.parametrize("alias", ['"Mein Abend" Sender', 'meinen „Mein Abend“ Sender'])
-def test_media_alias_preserves_possessive_inside_quoted_name(alias):
-    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
-
-    assert parse_media_alias_request(
-        f'Merke dir "Radio Bob" als {alias}'
-    ) == MediaAliasRequest("create", "Mein Abend Sender", "Radio Bob", "radio")
-
-
-@pytest.mark.parametrize("title", ['"\'Round Midnight"', "„'Round Midnight“"])
-def test_media_alias_preserves_literal_apostrophes_in_quoted_titles(title):
-    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
-
-    assert parse_media_alias_request(
-        f"Merke dir {title} als meinen Lieblings Titel"
-    ) == MediaAliasRequest("create", "Lieblings Titel", "'Round Midnight", "track")
