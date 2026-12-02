@@ -359,8 +359,8 @@ async def async_resolve_music_assistant(
 
     usable = [entity for entity in entities if entity.state not in {"unavailable", "unknown"}]
     ma_players = [
-        entity for entity in usable
-        if entity.integration == DOMAIN and entity.config_entry_id
+        entity for entity in entities
+        if entity.domain == "media_player" and entity.integration == DOMAIN and entity.config_entry_id
     ]
     named = named_playback_players(
         request, [entity for entity in entities if entity.domain == "media_player"]
@@ -396,20 +396,11 @@ async def async_resolve_music_assistant(
         # identity plus exactly one MA player in that same area. An offline
         # counterpart still makes the choice ambiguous.
         counterparts = [
-            candidate for candidate in entities
-            if candidate.domain == "media_player"
-            and candidate.integration == DOMAIN
-            and candidate.config_entry_id
-            and player.area_id is not None
-            and candidate.area_id == player.area_id
+            candidate for candidate in ma_players
+            if player.area_id is not None and candidate.area_id == player.area_id
         ]
         if len(counterparts) == 1:
-            counterpart = counterparts[0]
-            if counterpart.state in {"unavailable", "unknown"}:
-                return MusicAssistantResolution(
-                    None, "Der zugeordnete Music-Assistant-Player ist gerade nicht verfügbar."
-                )
-            target = MediaPlayerResolution(counterpart)
+            target = MediaPlayerResolution(counterparts[0])
         elif len(counterparts) > 1:
             target = MediaPlayerResolution(
                 None,
@@ -441,6 +432,11 @@ async def async_resolve_music_assistant(
                 "ich habe nichts gestartet.",
             )
         return None
+
+    if player.state in {"unavailable", "unknown"}:
+        return MusicAssistantResolution(
+            None, "Der ausgewählte Music-Assistant-Player ist gerade nicht verfügbar."
+        )
 
     query = media_source_as_said(request)
     try:

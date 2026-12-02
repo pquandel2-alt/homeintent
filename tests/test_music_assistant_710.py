@@ -1592,3 +1592,25 @@ def test_player_clarification_accounts_for_a_new_namesake(monkeypatch, new_playe
     else:
         assert selected.calls[-1][:2] == ("music_assistant", "play_media")
         assert selected.calls[-1][2]["entity_id"] == kitchen.entity_id
+
+
+@pytest.mark.parametrize("has_available_player", [False, True])
+def test_room_selection_keeps_unavailable_music_assistant_players(has_available_player):
+    hass = _hass(_response(radio=[{"name": "Bob", "uri": "library://radio/bob"}]))
+    offline = _player(state="unavailable")
+    players = [offline]
+    if has_available_player:
+        players.append(replace(_player("media_player.second"), friendly_name="Zweite Box"))
+    request = parse_media_request("Spiele den Sender Bob im Wohnzimmer.", players)
+
+    result = _resolve(hass, request, players, satellite_area_id=None)
+
+    assert result is not None and result.plan is None
+    if has_available_player:
+        assert result.pending is not None and result.question
+        assert {entity_id for entity_id, _ in result.pending.player_options} == {
+            player.entity_id for player in players
+        }
+    else:
+        assert "nicht verfügbar" in result.spoken
+    hass.services.async_call.assert_not_awaited()
