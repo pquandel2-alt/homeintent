@@ -73,7 +73,7 @@ _LATER = frozenset({
     "bitte spaeter", "frag mich spaeter", "jetzt nicht",
 })
 _LATER_MINUTES_RE = re.compile(
-    r"^(?:nein\s+)?(?:erinnere\s+mich|frag\s+mich|sag\s+es\s+mir)?\s*(?:bitte\s+)?"
+    r"^(?:(?:nein|nicht jetzt|jetzt nicht)\s+)?(?:erinnere\s+mich|frag\s+mich|sag\s+es\s+mir)?\s*(?:bitte\s+)?"
     r"in\s+(?:(?P<fraction>einer halben stunde|einer viertelstunde|anderthalb stunden|eineinhalb stunden)|"
     r"(?P<n>\d+|einer|eins|zwei|drei|fuenf|zehn|fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)\s+"
     r"(?P<unit>minute|minuten|stunde|stunden))(?:\s+nochmal|\s+noch\s+einmal|\s+erneut)?(?:\s+bitte)?$"
