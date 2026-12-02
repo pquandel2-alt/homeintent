@@ -221,6 +221,11 @@ def analyse_media_coverage(
         positions = overlapping(item.start, item.end)
         if positions and all(roles[index] == "source" for index in positions):
             continue  # part of the free-text name ("Spiel Radio Bob")
+        if item.genera == ("radio",) and any(
+            roles[index] == "source" and tokens[index].start == item.head
+            for index in positions
+        ):
+            continue  # the article in “das Radio Energy” is a filler
         if item.kind == "place":
             places += 1
             for index in positions:

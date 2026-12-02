@@ -409,6 +409,8 @@ def _parse_play_request(
         radio_source = False
         if registry_media and first > 1 and words[first - 1] == "radio":
             before_radio = first - 2
+            if words[before_radio] == "das":
+                before_radio -= 1
             while before_radio >= 0 and words[before_radio] in _PLAY_SOURCE_FILLERS:
                 before_radio -= 1
             radio_source = before_radio in action_positions

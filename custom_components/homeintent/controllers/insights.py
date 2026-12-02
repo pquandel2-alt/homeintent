@@ -536,11 +536,7 @@ class InsightsController(MediaCommandSupport):
                     f"Die Zielangabe „{destination}“ kann ich keinem Lautsprecher oder Raum "
                     "eindeutig zuordnen. Ich habe nichts gestartet.",
                 )
-            # 7.13.1: the bounded media reading explains only part of the
-            # sentence (a further clause, an unknown word, a second place or
-            # target).  It never writes then; the shared multi-command
-            # pipeline compiles every clause before the first write and
-            # rejects the whole sentence when one part is not understood.
+            # Let the multi-command pipeline validate incomplete media readings.
             _LOGGER.debug(
                 "Media fast path declined: residue=%s coordinations=%s conflicts=%s",
                 coverage.residue, coverage.coordinations, coverage.conflicts,
