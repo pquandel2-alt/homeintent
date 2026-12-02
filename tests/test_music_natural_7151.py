@@ -364,8 +364,9 @@ def test_radio_dialog_disambiguates_shared_alias_by_room(monkeypatch, reply):
     assert "Nord-Box (Küche)" in first.speech
     assert not first.calls
     assert not still_ambiguous.calls
-    assert [(domain, service) for domain, service, _ in selected.calls] == [
-        ("music_assistant", "search"), ("music_assistant", "play_media"),
-    ]
+    searches = selected.calls[:-1]
+    assert all((domain, service) == ("music_assistant", "search") for domain, service, _ in searches)
+    assert [data["name"].casefold() for _, _, data in searches] == ["wdr zwei", "wdr 2", "wdr2"]
+    assert selected.calls[-1][:2] == ("music_assistant", "play_media")
     assert selected.calls[-1][2]["entity_id"] == studio.entity_id
     assert selected.calls[-1][2]["media_id"] == "library://radio/wdr2"

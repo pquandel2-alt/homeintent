@@ -275,7 +275,7 @@ async def async_search_exact_music_assistant(
     library_only: bool,
     context: Context | None = None,
 ) -> MusicAssistantSearchResult:
-    """Search the real MA service once, bounded and without exposing errors."""
+    """Search exact MA name variants within one deadline."""
     if not config_entry_id or media_type not in _SUPPORTED_TYPES | {None}:
         return MusicAssistantSearchResult("invalid")
     if not _available(hass, SEARCH):
@@ -287,6 +287,7 @@ async def async_search_exact_music_assistant(
     }
     if media_type is not None:
         data["media_type"] = media_type
+    found: dict[tuple[str, str], MusicAssistantItem] = {}
     try:
         # One deadline covers every deterministic spelling variant.  Adding
         # STT normalization must never multiply the request latency budget.
@@ -305,17 +306,17 @@ async def async_search_exact_music_assistant(
                     _LOGGER.warning("HomeIntent Music Assistant returned a malformed search response")
                     return MusicAssistantSearchResult("malformed")
                 items = _exact_items(response, name, media_type)
-                if items:
-                    return MusicAssistantSearchResult("ok", items)
-                if _has_raw_exact_name(response, name, media_type):
+                if not items and _has_raw_exact_name(response, name, media_type):
                     return MusicAssistantSearchResult("unsafe")
+                for item in items:
+                    found.setdefault((item.media_type, item.uri), item)
     except TimeoutError:
         _LOGGER.warning("HomeIntent Music Assistant library search timed out")
         return MusicAssistantSearchResult("timeout")
     except HomeAssistantError:
         _LOGGER.warning("HomeIntent Music Assistant library search failed")
         return MusicAssistantSearchResult("unavailable")
-    return MusicAssistantSearchResult("ok")
+    return MusicAssistantSearchResult("ok", tuple(found.values()))
 
 
 async def async_resolve_music_assistant(

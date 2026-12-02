@@ -249,17 +249,19 @@ def test_library_search_timeout_is_bounded_and_never_builds_a_plan(monkeypatch):
     )
 
 
-def test_numeric_search_variants_share_one_timeout_budget(monkeypatch):
+@pytest.mark.parametrize("has_partial_match", [False, True])
+def test_numeric_search_variants_share_one_timeout_budget(monkeypatch, has_partial_match):
     import homeintent.music_assistant as adapter
 
     hass = _hass()
 
-    async def first_empty_then_block(_domain, _service, data, **_kwargs):
+    async def first_response_then_block(_domain, _service, data, **_kwargs):
         if data["name"] == "eins live":
-            return _response()
+            radio = [{"name": "1LIVE", "uri": "library://radio/one"}] if has_partial_match else []
+            return _response(radio=radio)
         await asyncio.Event().wait()
 
-    hass.services.async_call = AsyncMock(side_effect=first_empty_then_block)
+    hass.services.async_call = AsyncMock(side_effect=first_response_then_block)
     monkeypatch.setattr(adapter, "SEARCH_TIMEOUT_SECONDS", 0.01)
 
     result = _resolve(
@@ -966,6 +968,7 @@ def test_spoken_number_name_retries_with_a_bounded_numeric_variant(
     hass.services.async_call.side_effect = [
         _response(),
         _response(radio=[{"name": library_name, "uri": "library://radio/number"}]),
+        _response(),
     ]
     request = parse_media_request(
         f"Spiele {spoken_name} auf dem Wohnzimmer Lautsprecher."
@@ -1173,3 +1176,27 @@ def test_new_transport_command_replaces_open_media_type_dialog(monkeypatch):
     stopped = house.say("Pausiere das Radio im Wohnzimmer.")
 
     assert stopped.calls[-1][:2] == ("media_player", "media_pause")
+
+
+@pytest.mark.parametrize("second_uri", ["library://radio/one", "library://radio/two"])
+def test_radio_number_spellings_check_all_matches_and_deduplicate(second_uri):
+    hass = _hass()
+    hass.services.async_call.side_effect = [
+        _response(),
+        _response(radio=[{"name": "1 Live", "uri": "library://radio/one"}]),
+        _response(radio=[{"name": "1LIVE", "uri": second_uri}]),
+    ]
+    request = parse_media_request("Spiele den Sender eins live im Wohnzimmer.")
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    if second_uri == "library://radio/one":
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == second_uri
+    else:
+        assert result.plan is None
+        assert "mehrere Einträge" in result.spoken
+    assert [call.args[2]["name"] for call in hass.services.async_call.await_args_list] == [
+        "eins live", "1 live", "1live",
+    ]
