@@ -360,16 +360,18 @@ def _situation_from(raw: object) -> ProactiveSituation | None:
         updated = _aware(value["updated_at"])
         if started is None or updated is None:
             return None
+        state = SituationState(str(value["state"]))
+        snooze_until = _aware(value.get("snooze_until")) if state is SituationState.SNOOZED else None
         return ProactiveSituation(
             str(value["situation_id"]), SituationKind(str(value["kind"])),
             _strings(value.get("subject_ids")), _text(value.get("area_id")),
-            started, updated, SituationState(str(value["state"])),
+            started, updated, state,
             _evidence(value.get("evidence")), _strings(value.get("persons")),
             _strings(value.get("related_goal_ids")),
             PriorityLevel(int(cast(int, value["priority_hint"]))),
             PrivacyLevel(int(cast(int, value["privacy_level"]))),
             str(value["dedupe_key"]),
-            _aware(value.get("snooze_until")),
+            snooze_until,
             _aware(value.get("communicated_at")),
             int(cast(int, value.get("communication_count", 0))),
             _text(value.get("owner_user_id")),

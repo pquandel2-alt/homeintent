@@ -147,6 +147,14 @@ def test_restart_skips_expired_snooze_when_garage_closed_during_downtime(tmp_pat
         assert restarted.ports.delivered == []
         assert restarted.sink.device_calls == []
 
+        # Older stores could persist a deadline on a resolved situation.
+        records = restarted.engine.situations.to_dict()
+        for record in records:
+            if record["dedupe_key"] == situation.dedupe_key:
+                record["snooze_until"] = restarted.ports.clock.isoformat()
+        restored = SituationStore.from_list(records).get(situation.dedupe_key)
+        assert restored == situation
+
     asyncio.run(scenario())
 
 
