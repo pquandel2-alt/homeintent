@@ -226,6 +226,33 @@ def test_media_alias_instance_ignores_non_player_entities(include_player):
     assert not result.candidates
 
 
+@pytest.mark.parametrize("named_count", [0, 1, 2])
+def test_media_alias_instance_prefers_player_names_over_room_names(named_count):
+    from homeintent.music_aliases import MediaAliasRequest, resolve_music_assistant_instance
+
+    room_player = replace(_player(), area_name="Studio", friendly_name="Deckenbox")
+    other_players = [
+        replace(_player(f"media_player.box_{index}", config_entry_id=f"instance-{index}"),
+                friendly_name="Studio")
+        for index in range(named_count)
+    ]
+    request = MediaAliasRequest("create", "Abend Sender", "Radio Bob", "radio", "Studio")
+
+    result = resolve_music_assistant_instance(
+        request, [room_player, *other_players], satellite_area_id=None,
+    )
+
+    if named_count == 2:
+        assert result.config_entry_id is None
+        assert [candidate.player_entity_id for candidate in result.candidates] == [
+            player.entity_id for player in other_players
+        ]
+    else:
+        expected = other_players[0] if other_players else room_player
+        assert result.config_entry_id == expected.config_entry_id
+        assert result.player_entity_id == expected.entity_id
+
+
 def test_media_alias_recognizes_instance_after_a_quoted_single_word_title():
     from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
 

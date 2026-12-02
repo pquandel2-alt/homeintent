@@ -279,6 +279,8 @@ def resolve_music_assistant_instance(
         if len(explicit) == 1:
             chosen = explicit[0]
             return MusicAssistantInstanceResolution(chosen.config_entry_id, chosen.player_entity_id)
+        if explicit:
+            return MusicAssistantInstanceResolution(None, None, explicit)
         wanted = normalize_for_compare(request.instance_hint)
         in_room = tuple(
             candidate for candidate in candidates
@@ -287,7 +289,7 @@ def resolve_music_assistant_instance(
         if len(in_room) == 1:
             chosen = in_room[0]
             return MusicAssistantInstanceResolution(chosen.config_entry_id, chosen.player_entity_id)
-        return MusicAssistantInstanceResolution(None, None, explicit or in_room or candidates)
+        return MusicAssistantInstanceResolution(None, None, in_room or candidates)
     if satellite_area_id:
         local = tuple(candidate for candidate in candidates if candidate.area_id == satellite_area_id)
         if len(local) == 1:
