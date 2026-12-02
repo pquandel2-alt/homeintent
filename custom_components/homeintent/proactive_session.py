@@ -119,7 +119,10 @@ def classify_proposal_reply(text: str) -> ProposalReply | None:
     if normalized in _LATER:
         return ProposalReply(ProposalChoice.LATER, DEFAULT_SNOOZE)
     match = _LATER_MINUTES_RE.fullmatch(normalized)
-    if match is not None and not re.search(r"[-−–—－]\s*\d", text):
+    if match is not None:
+        compact = "".join(text.split())
+        if re.search(r"(?:[-−–—－][+＋]*|[+＋]{2})\d", compact):
+            return None
         # Ignore punctuation, but never silently remove part of a number.
         if any(char.isnumeric() and not char.isdecimal() for char in text):
             return None
