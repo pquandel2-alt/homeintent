@@ -23,6 +23,7 @@ from .media import (
     MediaPlayerResolution,
     MediaRequest,
     _as_said,
+    media_words,
     named_playback_players,
     resolve_media_player,
 )
@@ -157,7 +158,7 @@ def _available(hass: HomeAssistant, service: str) -> bool:
     return bool(checker and checker(DOMAIN, service))
 
 
-def _number_name_parts(value: str) -> tuple[str, ...]:
+def _number_name_parts(parts: Sequence[str]) -> tuple[str, ...]:
     """Return the bounded speech-equivalent parts of one media name.
 
     This deliberately is not fuzzy matching.  Only punctuation boundaries and
@@ -165,8 +166,6 @@ def _number_name_parts(value: str) -> tuple[str, ...]:
     are folded.  Compact branding (``1LIVE``) is compared separately below.
     """
 
-    folded = normalize_for_compare(value)
-    parts = re.findall(r"[a-z0-9]+", folded)
     return tuple(
         _NUMBER_WORDS[part] if part in _NUMBER_WORDS else part
         for part in parts
@@ -178,8 +177,8 @@ def _number_name_equivalent(left: str, right: str) -> bool:
 
     if normalize_for_compare(left) == normalize_for_compare(right):
         return True
-    left_parts = _number_name_parts(left)
-    right_parts = _number_name_parts(right)
+    left_parts = _number_name_parts(media_words(left))
+    right_parts = _number_name_parts(media_words(right))
     if not left_parts or not right_parts:
         return False
     numeric = any(
@@ -200,8 +199,8 @@ def _search_name_variants(name: str) -> tuple[str, ...]:
     are tried after the original query.
     """
 
-    parts = _number_name_parts(name)
-    original_parts = tuple(re.findall(r"[a-z0-9]+", normalize_for_compare(name)))
+    original_parts = tuple(media_words(name))
+    parts = _number_name_parts(original_parts)
     if not parts or parts == original_parts:
         return (name,)
     candidates = (name, " ".join(parts), "".join(parts))

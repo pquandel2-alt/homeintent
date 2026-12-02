@@ -1220,3 +1220,22 @@ def test_radio_search_does_not_hide_invalid_exact_matches(invalid_first, invalid
         assert result.plan is not None
         assert result.plan.data["media_id"] == valid["uri"]
     assert hass.services.async_call.await_count == 1
+
+
+@pytest.mark.parametrize("library_name", ["Radio 2 東京", "Radio 2 大阪", "Radio 2"])
+def test_numeric_station_matching_preserves_non_ascii_letters(library_name):
+    hass = _hass(_response(radio=[{"name": library_name, "uri": "library://radio/2"}]))
+    request = parse_media_request(
+        "Spiele den Sender Radio zwei 東京 im Wohnzimmer.", [_player()]
+    )
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    if library_name == "Radio 2 東京":
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == "library://radio/2"
+    else:
+        assert result.plan is None
+        assert "finde ich" in result.spoken
+    assert all("東京" in call.args[2]["name"] for call in hass.services.async_call.await_args_list)
