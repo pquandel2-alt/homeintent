@@ -1307,3 +1307,15 @@ def test_media_alias_does_not_infer_type_from_quoted_title(title):
         f"Merke dir {title} als meinen Lieblings Titel"
     ) == MediaAliasRequest("create", "Lieblings Titel", "Radio Gaga", "track")
     assert parse_media_alias_request(f"Merke dir {title} als meinen Favoriten") is None
+
+
+@pytest.mark.parametrize("possessive", ["", "meinen "])
+def test_media_alias_ignores_type_words_inside_quoted_alias(possessive):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f'Merke dir "Radio Gaga" als {possessive}„Radio Abend“ Titel'
+    ) == MediaAliasRequest("create", "Radio Abend Titel", "Radio Gaga", "track")
+    assert parse_media_alias_request(
+        f'Merke dir "Radio Gaga" als {possessive}„Radio Abend“'
+    ) is None

@@ -186,9 +186,10 @@ def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
         if not instance_hint:
             return None
         item_words = item_words[:scope]
-    alias_words = words[separator + 1:]
-    if alias_words and normalize_for_compare(alias_words[0]) in _POSSESSIVES:
-        alias_words = alias_words[1:]
+    alias_start = separator + 1
+    if alias_start < len(words) and canonical[alias_start] in _POSSESSIVES:
+        alias_start += 1
+    alias_words = words[alias_start:]
     item = " ".join(item_words)
     alias = " ".join(alias_words)
     if not (2 <= len(alias) <= 80) or normalize_for_compare(item) == normalize_for_compare(alias):
@@ -200,7 +201,10 @@ def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
             (candidate for candidate, prefixes in _TYPE_PREFIXES.items() if item_head in prefixes),
             None,
         )
-    alias_types = _media_types_in(alias_words)
+    alias_types = _media_types_in([
+        word for index, word in enumerate(alias_words, start=alias_start)
+        if index not in quoted
+    ])
     if len(alias_types) > 1:
         return None
     alias_type = next(iter(alias_types), None)
