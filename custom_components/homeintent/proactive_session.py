@@ -94,11 +94,11 @@ class ProposalReply:
 
 
 def classify_proposal_reply(text: str) -> ProposalReply | None:
-    """Exact short replies only; anything longer is not a proposal answer."""
+    """Recognize complete replies using fixed phrases and the snooze grammar."""
     normalized = normalize_for_compare(text)
     normalized = re.sub(r"[^a-z0-9 ]+", " ", normalized)
     normalized = " ".join(normalized.split())
-    if not normalized or len(normalized.split()) > 8:
+    if not normalized:
         return None
     if normalized in _ACCEPT:
         return ProposalReply(ProposalChoice.ACCEPT)
