@@ -265,6 +265,30 @@ def test_media_alias_instance_prefers_player_names_over_room_names(named_count, 
         assert result.player_entity_id == expected.entity_id
 
 
+@pytest.mark.parametrize("change", ["removed", "moved"])
+def test_alias_clarification_does_not_select_surviving_namesake(change):
+    from homeintent.music_aliases import (
+        MediaAliasRequest,
+        PendingMediaAliasInstanceSelection,
+        resolve_music_assistant_instance,
+        select_music_assistant_instance,
+    )
+
+    first = replace(_player(), friendly_name="Studio")
+    second = replace(_workshop_player(), friendly_name="Studio")
+    request = MediaAliasRequest("create", "Abend Sender", "Radio Bob", "radio", "Studio")
+    offered = resolve_music_assistant_instance(request, [first, second], satellite_area_id=None)
+    pending = PendingMediaAliasInstanceSelection(request, "admin", offered.candidates)
+    players = [second]
+    if change == "moved":
+        players.append(replace(first, config_entry_id="new-instance"))
+
+    result = select_music_assistant_instance("Studio", pending, players)
+
+    assert result.config_entry_id is None
+    assert result.player_entity_id is None
+
+
 def test_media_alias_recognizes_instance_after_a_quoted_single_word_title():
     from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
 
@@ -1157,6 +1181,25 @@ def test_media_alias_instance_selection_is_user_bound_and_revalidated(monkeypatc
 
     assert "nicht mehr gültig" in refused.speech
     assert not (tmp_path / ".storage/homeintent_music_aliases.json").exists()
+
+
+def test_alias_dialog_closes_when_an_offered_player_disappears(monkeypatch, tmp_path):
+    from _testhaus import HouseConversation
+
+    first = replace(_player(), friendly_name="Studio")
+    second = replace(_workshop_player(), friendly_name="Studio")
+    house = HouseConversation(monkeypatch, entities=[first, second])
+    house.entity.hass.config.path = lambda *parts: str(tmp_path.joinpath(*parts))
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+
+    assert not house.say("Merke dir Radio Bob auf Studio als meinen Rocksender.").calls
+    house.entities.remove(first)
+    answer = house.say("Studio")
+
+    assert "wiederhole den Alias-Befehl" in answer.speech
+    assert not answer.calls
+    house.entities.append(first)
+    assert not house.say("Werkstatt").calls
 
 
 def test_media_alias_store_rejects_direct_urls(tmp_path):

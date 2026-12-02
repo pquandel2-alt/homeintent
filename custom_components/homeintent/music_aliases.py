@@ -314,6 +314,8 @@ def select_music_assistant_instance(
         and entity.integration == DOMAIN
         and entity.config_entry_id == offered[entity.entity_id].config_entry_id
     ]
+    if len(live) != len(offered):
+        return MusicAssistantInstanceResolution(None, None)
     hint = text.strip().rstrip(".!?").strip()
     if not hint:
         return MusicAssistantInstanceResolution(None, None, pending.candidates)
