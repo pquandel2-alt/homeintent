@@ -75,8 +75,10 @@ akzeptiert nur einen exakt normalisierten Namen und eine von Music Assistant
 gelieferte, nicht webbasierte Media-ID. Ähnlich klingende Namen reichen nicht.
 Für von der Spracherkennung ausgeschriebene Zahlen gilt eine eng begrenzte
 Schreibäquivalenz: beispielsweise passen „eins live“ zu `1LIVE` und „WDR
-zwei“ zu `WDR 2`. Dabei wird keine phonetische oder unscharfe Sendersuche
-verwendet; Music Assistant muss weiterhin genau einen äquivalent geschriebenen
+zwei“ zu `WDR 2`. Grenzen zwischen Zahlen und zwischen Wörtern bleiben
+erhalten. „WDR eins zwei“ passt damit zu `WDR 1 2`. HomeIntent verwendet
+dabei keine phonetische oder unscharfe Sendersuche. Music Assistant muss
+weiterhin genau einen äquivalent geschriebenen
 Treffer mit sicherer Media-ID liefern. HomeIntent prüft alle vorgesehenen
 Schreibvarianten innerhalb derselben neun Sekunden. Mehrfach gelieferte
 Media-IDs zählen einmal. Verschiedene IDs für denselben gesprochenen

@@ -12,6 +12,7 @@ import asyncio
 from dataclasses import dataclass
 import logging
 import re
+from itertools import groupby
 from typing import Mapping, Sequence
 
 from homeassistant.core import Context, HomeAssistant
@@ -172,22 +173,22 @@ def _number_name_parts(parts: Sequence[str]) -> tuple[str, ...]:
     )
 
 
+def _numeric_name_runs(name: str) -> tuple[str, ...]:
+    """Split compact labels at digit boundaries without merging adjacent words."""
+    return tuple(
+        "".join(run)
+        for part in _number_name_parts(media_words(name))
+        for _, run in groupby(part, key=str.isdigit)
+    )
+
+
 def _number_name_equivalent(left: str, right: str) -> bool:
     """Whether two names differ only by a proven numeric speech spelling."""
 
     if normalize_for_compare(left) == normalize_for_compare(right):
         return True
-    left_parts = _number_name_parts(media_words(left))
-    right_parts = _number_name_parts(media_words(right))
-    if not left_parts or not right_parts:
-        return False
-    numeric = any(
-        any(char.isdigit() for char in part)
-        for part in (*left_parts, *right_parts)
-    )
-    if not numeric:
-        return False
-    return left_parts == right_parts or "".join(left_parts) == "".join(right_parts)
+    left_runs = _numeric_name_runs(left)
+    return any(run.isdigit() for run in left_runs) and left_runs == _numeric_name_runs(right)
 
 
 def _search_name_variants(name: str) -> tuple[str, ...]:
@@ -203,7 +204,12 @@ def _search_name_variants(name: str) -> tuple[str, ...]:
     parts = _number_name_parts(original_parts)
     if not parts or parts == original_parts:
         return (name,)
-    candidates = (name, " ".join(parts), "".join(parts))
+    compact = parts[0]
+    for previous, part in zip(parts, parts[1:]):
+        if previous[-1].isdigit() == part[0].isdigit():
+            compact += " "
+        compact += part
+    candidates = (name, " ".join(parts), compact)
     return tuple(dict.fromkeys(candidate for candidate in candidates if candidate))
 
 

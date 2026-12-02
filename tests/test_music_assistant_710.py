@@ -1239,3 +1239,24 @@ def test_numeric_station_matching_preserves_non_ascii_letters(library_name):
         assert result.plan is None
         assert "finde ich" in result.spoken
     assert all("東京" in call.args[2]["name"] for call in hass.services.async_call.await_args_list)
+
+
+@pytest.mark.parametrize(
+    ("spoken", "library_name", "matches"),
+    [
+        ("WDR eins zwei", "WDR 12", False),
+        ("WDR eins zwei", "WDR 1 2", True),
+        ("Alpha Beta zwei", "AlphaBeta 2", False),
+        ("eins live", "1LIVE", True),
+    ],
+)
+def test_station_number_variants_preserve_word_boundaries(spoken, library_name, matches):
+    hass = _hass(_response(radio=[{"name": library_name, "uri": "library://radio/number"}]))
+    request = parse_media_request(f"Spiele den Sender {spoken} im Wohnzimmer.", [_player()])
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    assert (result.plan is not None) == matches
+    if spoken == "WDR eins zwei":
+        assert all("12" not in call.args[2]["name"] for call in hass.services.async_call.await_args_list)
