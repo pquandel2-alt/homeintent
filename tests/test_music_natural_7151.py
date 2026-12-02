@@ -251,3 +251,54 @@ def test_resume_morphology_is_never_mistaken_for_a_library_source(text):
 )
 def test_colloquial_volume_particles_are_not_library_sources(text):
     assert parse_media_request(text, [_studio_player()]) is None
+
+
+@pytest.mark.parametrize(
+    "spoken_name",
+    ["Studiobox", "Nord Box", "Nord-Box"],
+)
+def test_radio_uses_exact_speaker_name_or_alias(monkeypatch, spoken_name):
+    target = _studio_player(friendly_name="Studiobox", aliases=("Nord-Box",))
+    other = _studio_player(
+        entity_id="media_player.ma_other",
+        friendly_name="Studio",
+        aliases=("Nord",),
+    )
+    house = HouseConversation(monkeypatch, entities=[other, target])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "WDR 2", "uri": "library://radio/wdr2"}]
+    )
+
+    turn = house.say(f"Spiele den Sender WDR zwei auf {spoken_name}")
+
+    assert turn.calls, turn.speech
+    assert turn.calls[-1][:2] == ("music_assistant", "play_media"), turn.speech
+    assert turn.calls[-1][2]["media_id"] == "library://radio/wdr2"
+    assert turn.calls[-1][2]["entity_id"] == target.entity_id
+
+
+@pytest.mark.parametrize(
+    ("spoken_name", "target_state", "other_alias", "expected_speech"),
+    [
+        ("Nord Box", "unavailable", "Nord", "nicht verfügbar"),
+        ("Nord Box", "idle", "Nord Box", "Welches Gerät meinst du"),
+        ("West Box", "idle", "Nord", "nichts ausgeführt"),
+    ],
+)
+def test_unresolved_speaker_never_starts_another_player(
+    monkeypatch, spoken_name, target_state, other_alias, expected_speech
+):
+    target = _studio_player(friendly_name="Studiobox", aliases=("Nord-Box",), state=target_state)
+    other = _studio_player(
+        entity_id="media_player.ma_other", friendly_name="Studio", aliases=(other_alias,)
+    )
+    house = HouseConversation(monkeypatch, entities=[other, target], area="polraum")
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+
+    turn = house.say(f"Spiele den Sender WDR zwei auf {spoken_name}")
+
+    assert expected_speech.casefold() in turn.speech.casefold()
+    assert not turn.calls

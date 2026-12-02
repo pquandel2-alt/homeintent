@@ -733,6 +733,30 @@ def _named_players(text: str, players: Sequence[EntitySnapshot]) -> list[EntityS
     return found
 
 
+def named_playback_players(
+    request: MediaRequest, players: Sequence[EntitySnapshot]
+) -> list[EntitySnapshot]:
+    """Reuse the parser's longest registry-name spans for playback targets."""
+    from .nlu.language_frontend import tokenize_language
+    from .nlu.self_correction import utterance_fields
+
+    fields, _ = utterance_fields(request.text, players)
+    words = [token for token in tokenize_language(request.text) if token.is_word or token.is_number]
+    source_tokens = [
+        token for index, token in enumerate(words)
+        if index in request.source_positions
+    ]
+    named_ids = {
+        entity_id
+        for item in fields
+        if item.kind == "target" and not any(
+            token.start < item.end and item.start < token.end for token in source_tokens
+        )
+        for entity_id in item.registry_ids
+    }
+    return [player for player in players if player.entity_id in named_ids]
+
+
 def _room_players(
     text: str,
     entities: Sequence[EntitySnapshot],
@@ -781,6 +805,7 @@ def resolve_media_player(
     *,
     satellite_area_id: str | None,
     match_source_lists: bool = True,
+    named_players: Sequence[EntitySnapshot] | None = None,
 ) -> MediaPlayerResolution:
     """Resolve exactly one exposed player without guessing.
 
@@ -805,7 +830,17 @@ def resolve_media_player(
     place_label, in_room = _room_players(request.text, entities, players)
     room_named = place_label is not None
     scoped = in_room if room_named else players
-    named = _named_players(request.text, scoped)
+    if named_players is None:
+        named_players = (
+            named_playback_players(request, players) if request.op == "play"
+            else _named_players(request.text, players)
+        )
+    named_ids = {player.entity_id for player in named_players}
+    named = [player for player in scoped if player.entity_id in named_ids]
+    if named_ids and not named and request.op == "play":
+        return MediaPlayerResolution(
+            None, "Den genannten Lautsprecher finde ich dort nicht."
+        )
     if room_named and not in_room:
         genus = "Radio" if "radio" in _words(request.text) else "Mediengerät"
         return MediaPlayerResolution(

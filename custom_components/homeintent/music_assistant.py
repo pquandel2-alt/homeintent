@@ -23,7 +23,7 @@ from .media import (
     MediaPlayerResolution,
     MediaRequest,
     _as_said,
-    media_words,
+    named_playback_players,
     resolve_media_player,
 )
 from .service_call import ServiceCallPlan
@@ -358,41 +358,38 @@ async def async_resolve_music_assistant(
         entity for entity in usable
         if entity.integration == DOMAIN and entity.config_entry_id
     ]
-    all_target = resolve_media_player(
-        request, usable, satellite_area_id=satellite_area_id, match_source_lists=False
+    named = named_playback_players(
+        request, [entity for entity in entities if entity.domain == "media_player"]
     )
-    ma_target = resolve_media_player(
-        request, ma_players, satellite_area_id=satellite_area_id, match_source_lists=False
-    ) if ma_players else MediaPlayerResolution(None, "Ich finde keinen Music-Assistant-Player.")
+    if named and all(player.state in {"unavailable", "unknown"} for player in named):
+        return MusicAssistantResolution(
+            None, "Der genannte Lautsprecher ist gerade nicht verfügbar."
+        )
 
+    all_target = resolve_media_player(
+        request, usable, satellite_area_id=satellite_area_id, match_source_lists=False,
+        named_players=named,
+    )
+    player = all_target.player
     target = all_target
-    if ma_target.player is not None:
-        # An explicit MA player/place or the satellite area is the strongest
-        # playback route.  Native Sonos entities in the same room must not
-        # make that proven route ambiguous.
-        target = ma_target
-    elif all_target.player is not None and all_target.player.integration != DOMAIN:
-        native = all_target.player
-        text_words = media_words(request.text)
-
-        def explicitly_names(entity: EntitySnapshot) -> bool:
-            for name in (entity.friendly_name, *entity.aliases):
-                parts = media_words(name)
-                if parts and any(
-                    text_words[index:index + len(parts)] == parts
-                    for index in range(len(text_words) - len(parts) + 1)
-                ):
-                    return True
-            return False
-
+    # Keep explicit names grounded in the full registry. Resolving them again
+    # against only MA players can promote a shorter, overlapping name.
+    if not named and ma_players:
+        ma_target = resolve_media_player(
+            request, ma_players, satellite_area_id=satellite_area_id,
+            match_source_lists=False, named_players=(),
+        )
+        if ma_target.player is not None or (explicit_library_request and ma_target.question):
+            target = ma_target
+    elif player is not None and player in named and player.integration != DOMAIN:
         # Home Assistant exposes a native Sonos entity and a Music Assistant
         # player separately.  We link them only with explicit spoken native
         # identity plus exactly one available MA player in that same area.
         # With no area or several MA players we ask/refuse instead of guessing.
         counterparts = [
-            player for player in ma_players
-            if native.area_id is not None and player.area_id == native.area_id
-        ] if explicitly_names(native) else []
+            candidate for candidate in ma_players
+            if player.area_id is not None and candidate.area_id == player.area_id
+        ]
         if len(counterparts) == 1:
             target = MediaPlayerResolution(counterparts[0])
         elif len(counterparts) > 1:
@@ -404,8 +401,6 @@ async def async_resolve_music_assistant(
                 question=True,
                 candidates=tuple(counterparts),
             )
-    elif explicit_library_request and ma_target.question:
-        target = ma_target
 
     if target.player is None:
         pending = (

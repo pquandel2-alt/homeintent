@@ -14,6 +14,13 @@ und keinen direkten Zugriff auf dessen Server oder auf Radio-URLs.
    Playern in einem Raum fragt HomeIntent nach, sofern keine eindeutige
    Auswahl aus der Äußerung hervorgeht.
 
+Für geeignete Lautsprecher, die bereits in Home Assistant verfügbar sind,
+kann Music Assistant den Anbieter [Home Assistant Media Players](https://www.music-assistant.io/integration/)
+verwenden. Dieser Anbieter setzt das Home-Assistant-Plugin in Music Assistant
+voraus. Gib die anschließend von der Music-Assistant-Integration bereitgestellte
+Player-Entität für HomeIntent frei und verwende ihren Namen oder einen Alias,
+zum Beispiel „Spiele den Sender WDR zwei auf der Nord-Box“.
+
 HomeIntent erkennt die Fähigkeiten zur Laufzeit. Die Bibliothekssuche wird nur
 verwendet, wenn `music_assistant.search` und `music_assistant.play_media`
 tatsächlich registriert sind. Fehlt Music Assistant oder eine der Aktionen,
@@ -39,6 +46,12 @@ native Sonos-Entity beispielsweise „Studio“, sind „auf Studio“ und „au
 Studio Lautsprecher“ zwei Formen derselben Zielbindung. Zwei Registry-Namen
 werden dadurch nicht zusammengelegt; mehrere tatsächlich genannte Player
 bleiben mehrdeutig und führen zu keiner Ausführung.
+
+Bei überlappenden Lautsprechernamen zählt die vollständige Namensphrase.
+„Nord Box“ kann dadurch den Alias „Nord-Box“ ansprechen, auch wenn ein anderes
+Gerät „Nord“ heißt. Teilen sich verfügbare Player denselben Namen, fragt
+HomeIntent nach. Bei einem ausdrücklich benannten, nicht verfügbaren
+Lautsprecher meldet HomeIntent den Fehler, bevor es nach dem Sender sucht.
 
 Home Assistant kann denselben Sonos-Lautsprecher als native Sonos-Entity und
 als Music-Assistant-Player zeigen. Nennt die Äußerung ausdrücklich die native
