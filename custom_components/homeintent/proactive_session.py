@@ -108,7 +108,7 @@ def classify_proposal_reply(text: str) -> ProposalReply | None:
     if normalized in _LATER:
         return ProposalReply(ProposalChoice.LATER, DEFAULT_SNOOZE)
     match = _LATER_MINUTES_RE.fullmatch(normalized)
-    if match is not None:
+    if match is not None and not re.search(r"[-−]\s*[0-9]", text):
         raw = match.group("n")
         unit = timedelta(hours=1) if match.group("unit").startswith("stunde") else timedelta(minutes=1)
         if raw.isdecimal():

@@ -4858,6 +4858,13 @@
    "quelle": "heuristik"
   },
   {
+   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::ee3f16690d",
+   "datei": "custom_components/homeintent/proactive_session.py",
+   "bereich": "classify_proposal_reply",
+   "klasse": "STRUCTURAL",
+   "quelle": "heuristik"
+  },
+  {
    "id": "custom_components/homeintent/procedure_intent.py::_WORD::cf839aab74",
    "datei": "custom_components/homeintent/procedure_intent.py",
    "bereich": "_WORD",
@@ -5414,7 +5421,7 @@
  "anzahl": {
   "LEXICAL": 411,
   "MORPHOLOGICAL": 37,
-  "STRUCTURAL": 152,
+  "STRUCTURAL": 153,
   "SEMANTIC_SENTENCE_PATTERN": 171
  }
 }
