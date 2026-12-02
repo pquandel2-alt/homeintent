@@ -1281,3 +1281,32 @@ def test_radio_digit_spelling_retries_the_other_word_boundary(spoken, library_na
     assert [call.args[2]["name"].casefold() for call in hass.services.async_call.await_args_list] == [
         spoken.casefold(), library_name.casefold(),
     ]
+
+
+@pytest.mark.parametrize(("radio_count", "track_count"), [(9, 0), (10, 0), (1, 10)])
+def test_radio_search_does_not_choose_from_a_full_result_list(radio_count, track_count):
+    hass = _hass(_response(
+        radio=[
+            {"name": "Radio Bob", "uri": "library://radio/bob"},
+            *[
+                {"name": f"Radio Bobby {index}", "uri": f"library://radio/{index}"}
+                for index in range(radio_count - 1)
+            ],
+        ],
+        tracks=[
+            {"name": f"Track {index}", "uri": f"library://track/{index}"}
+            for index in range(track_count)
+        ],
+    ))
+    request = parse_media_request("Spiele Radio Bob im Wohnzimmer.", [_player()])
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    if radio_count == 10:
+        assert result.plan is None
+        assert "Treffergrenze" in result.spoken
+    else:
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == "library://radio/bob"
+    assert hass.services.async_call.await_count == 1

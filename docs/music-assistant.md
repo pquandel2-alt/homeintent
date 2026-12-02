@@ -85,6 +85,9 @@ Media-IDs zählen einmal. Verschiedene IDs für denselben gesprochenen
 Sendernamen verhindern eine automatische Wiedergabe.
 Liefert die Suche zu einem passenden Namen eine unsichere oder fehlende
 Media-ID, meldet HomeIntent das und bricht die Wiedergabe ab.
+Erreicht eine relevante Trefferliste das Limit von zehn Einträgen, kann
+Music Assistant weitere Treffer ausgelassen haben. HomeIntent bittet dann
+um einen genaueren Namen.
 
 „Radio“ kann sowohl Bestandteil eines echten Namens wie `Radio Bob` als auch
 eine Typangabe wie in „Radio Energy“ sein. HomeIntent prüft deshalb zuerst den

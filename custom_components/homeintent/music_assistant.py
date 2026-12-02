@@ -36,6 +36,7 @@ DOMAIN = "music_assistant"
 SEARCH = "search"
 PLAY_MEDIA = "play_media"
 SEARCH_TIMEOUT_SECONDS = 9.0
+_SEARCH_RESULT_LIMIT = 10
 _SUPPORTED_TYPES = frozenset({"artist", "album", "playlist", "track", "radio"})
 _RESPONSE_KEYS = {
     "artists": "artist",
@@ -224,7 +225,10 @@ def _exact_search_result(
     for key, media_type in _RESPONSE_KEYS.items():
         if requested_type is not None and media_type != requested_type:
             continue
-        for raw in response[key]:
+        entries = response[key]
+        if len(entries) >= _SEARCH_RESULT_LIMIT:
+            return MusicAssistantSearchResult("limited")
+        for raw in entries:
             if not isinstance(raw, Mapping):
                 continue
             name = raw.get("name")
@@ -276,7 +280,7 @@ async def async_search_exact_music_assistant(
         return MusicAssistantSearchResult("unavailable")
     data: dict[str, object] = {
         "config_entry_id": config_entry_id,
-        "limit": 10,
+        "limit": _SEARCH_RESULT_LIMIT,
         "library_only": library_only,
     }
     if media_type is not None:
@@ -475,6 +479,12 @@ async def async_resolve_music_assistant(
     if searched.status in {"malformed", "invalid"}:
         return MusicAssistantResolution(
             None, "Music Assistant hat keine gültige Suchantwort geliefert; ich habe nichts gestartet."
+        )
+    if searched.status == "limited":
+        return MusicAssistantResolution(
+            None,
+            "Die Suche hat die Treffergrenze erreicht. Bitte nenne den vollständigen Namen.",
+            question=True,
         )
     if not items:
         if searched.status == "unsafe":
