@@ -684,13 +684,25 @@ def test_snooze_rechecks_live_state_and_stays_silent_when_resolved(tmp_path):
     asyncio.run(scenario())
 
 
-def test_snooze_expiry_with_garage_still_open_asks_again(tmp_path):
+@pytest.mark.parametrize(("answer", "minutes", "spoken_duration"), [
+    ("Später", 30, "30 Minuten"),
+    ("Jetzt nicht, frag mich in einer Viertelstunde erneut.", 15, "15 Minuten"),
+    ("Nein, in 90min bitte.", 90, "1 Stunde und 30 Minuten"),
+])
+def test_snooze_expiry_with_garage_still_open_asks_again(tmp_path, answer, minutes, spoken_duration):
     world = _home_world(tmp_path)
 
     async def scenario():
         await _open_garage(world)
-        await world.engine.async_handle_reply("Später", user_id="philipp", device_id="dev_living", is_admin=True)
-        await world.ports.advance(timedelta(minutes=29))
+        invalid = await world.engine.async_handle_reply(
+            "In -2h.", user_id="philipp", device_id="dev_living", is_admin=True,
+        )
+        assert invalid is None
+        reply = await world.engine.async_handle_reply(
+            answer, user_id="philipp", device_id="dev_living", is_admin=True,
+        )
+        assert reply is not None and spoken_duration in reply.speech
+        await world.ports.advance(timedelta(minutes=minutes - 1))
         assert len(world.ports.delivered) == 1
         await world.ports.advance(timedelta(minutes=1))
         assert len(world.ports.delivered) == 2
