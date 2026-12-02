@@ -441,7 +441,7 @@ class ProactiveContextEngine:
             nobody_home=self.ports.nobody_home(),
         )
         if live is False:
-            resolved = replace(situation, state=SituationState.RESOLVED, updated_at=now)
+            resolved = replace(situation, state=SituationState.RESOLVED, updated_at=now, snooze_until=None)
             self.situations.update(resolved)
             await self._on_resolved(resolved, now)
             await self.async_persist()
@@ -1107,7 +1107,7 @@ class ProactiveContextEngine:
             live = self.detector.still_active(situation.kind, situation.subject_ids, entities,
                                               nobody_home=nobody_home)
             if live is False:
-                resolved = replace(situation, state=SituationState.RESOLVED, updated_at=now)
+                resolved = replace(situation, state=SituationState.RESOLVED, updated_at=now, snooze_until=None)
                 self.situations.update(resolved)
                 await self._on_resolved(resolved, now)
         for proposal in self.proposals.open_proposals(now):

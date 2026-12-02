@@ -143,6 +143,7 @@ def test_restart_skips_expired_snooze_when_garage_closed_during_downtime(tmp_pat
 
         situation = restarted.engine.situations.get("entry_left_open:cover.garage")
         assert situation is not None and situation.state is SituationState.RESOLVED
+        assert situation.snooze_until is None
         assert restarted.ports.delivered == []
         assert restarted.sink.device_calls == []
 
