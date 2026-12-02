@@ -118,13 +118,17 @@ def _surface_words(text: str) -> tuple[tuple[str, ...], set[int]]:
         if not closing_quote and token[0] in {'"', "„"}:
             closing_quote = '"' if token[0] == '"' else "“"
             token = token[1:]
-        word = token.strip(" \"'„“")
-        if word:
-            if closing_quote:
+        if closing_quote:
+            word = token.removesuffix(closing_quote)
+            if word:
                 quoted.add(len(words))
-            words.append(word)
-        if closing_quote and token.endswith(closing_quote):
-            closing_quote = ""
+                words.append(word)
+            if token.endswith(closing_quote):
+                closing_quote = ""
+        else:
+            word = token.strip(" \"'„“")
+            if word:
+                words.append(word)
     return ((), set()) if closing_quote else (tuple(words), quoted)
 
 

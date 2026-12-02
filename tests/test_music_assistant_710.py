@@ -1328,3 +1328,12 @@ def test_media_alias_preserves_possessive_inside_quoted_name(alias):
     assert parse_media_alias_request(
         f'Merke dir "Radio Bob" als {alias}'
     ) == MediaAliasRequest("create", "Mein Abend Sender", "Radio Bob", "radio")
+
+
+@pytest.mark.parametrize("title", ['"\'Round Midnight"', "„'Round Midnight“"])
+def test_media_alias_preserves_literal_apostrophes_in_quoted_titles(title):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f"Merke dir {title} als meinen Lieblings Titel"
+    ) == MediaAliasRequest("create", "Lieblings Titel", "'Round Midnight", "track")
