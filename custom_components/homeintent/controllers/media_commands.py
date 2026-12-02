@@ -58,12 +58,8 @@ _MEDIA_TYPE_SELECTIONS = {
 
 def _selected_media_type(text: str, allowed: tuple[str, ...]) -> str | None:
     words = set(words_of(text))
-    matches = [
-        kind
-        for kind in allowed
-        if words & _MEDIA_TYPE_SELECTIONS.get(kind, frozenset())
-    ]
-    return matches[0] if len(matches) == 1 else None
+    matches = [kind for kind, markers in _MEDIA_TYPE_SELECTIONS.items() if words & markers]
+    return matches[0] if len(matches) == 1 and matches[0] in allowed else None
 
 
 def _media_selection_matches(text: str, entity: EntitySnapshot) -> bool:

@@ -1403,3 +1403,27 @@ def test_media_type_reply_ignores_type_words_in_player_name(monkeypatch, reply, 
     else:
         assert not second.calls
         assert "Medientyp" in second.speech
+
+
+@pytest.mark.parametrize("reply", ["Den Titel", "Titel Radio", "Radio Titel"])
+def test_media_type_reply_does_not_ignore_an_unoffered_type(monkeypatch, reply):
+    from _testhaus import HouseConversation
+
+    house = HouseConversation(monkeypatch, entities=[_player()])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        artists=[{"name": "Energy", "uri": "library://artist/energy"}],
+        tracks=[{"name": "Energy", "uri": "library://track/energy"}],
+    )
+
+    first = house.say("Spiele Energy im Wohnzimmer")
+    second = house.say(reply)
+
+    assert "Welche meinst du?" in first.speech
+    if reply == "Den Titel":
+        assert second.calls[-1][:2] == ("music_assistant", "play_media")
+        assert second.calls[-1][2]["media_id"] == "library://track/energy"
+    else:
+        assert not second.calls
+        assert "Medientyp" in second.speech
