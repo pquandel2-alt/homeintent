@@ -66,6 +66,8 @@ from homeintent.proactive_model import AutoOperator
     ("In einer halben Stunde", ProposalChoice.LATER, 30),
     ("In einer Viertelstunde", ProposalChoice.LATER, 15),
     ("In anderthalb Stunden", ProposalChoice.LATER, 90),
+    ("Nein, in 20 Minuten bitte.", ProposalChoice.LATER, 20),
+    ("Nein, frag mich in einer halben Stunde nochmal.", ProposalChoice.LATER, 30),
     ("Frag mich in eineinhalb Stunden nochmal.", ProposalChoice.LATER, 90),
     ("Frag mich in einer Viertelstunde erneut.", ProposalChoice.LATER, 15),
     ("Frag mich bitte in einer halben Stunde noch einmal.", ProposalChoice.LATER, 30),
@@ -92,6 +94,7 @@ def test_reply_classification(text, choice, minutes):
     "In einer halben Stunde das Licht ausschalten."
     "In einer Viertelstunde das Licht ausschalten.",
     "In anderthalb Stunden das Licht ausschalten.",
+    "Nein, in 20 Minuten das Licht ausschalten.",
     "Erinnere mich bitte in einer halben Stunde an den Müll.",
 ])
 def test_non_replies_are_not_claimed(text):
