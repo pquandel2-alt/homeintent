@@ -149,7 +149,7 @@ class SituationStore:
         for key, item in tuple(self._items.items()):
             limit = max_age.get(item.kind)
             if limit is not None and item.state not in TERMINAL_SITUATION_STATES and now - item.started_at > limit:
-                self._items[key] = replace(item, state=SituationState.EXPIRED, updated_at=now)
+                self._items[key] = replace(item, state=SituationState.EXPIRED, updated_at=now, snooze_until=None)
                 count += 1
         return count
 
