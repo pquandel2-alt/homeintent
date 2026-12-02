@@ -4844,7 +4844,7 @@
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/proactive_session.py::_LATER_MINUTES_RE::5c88a73b67",
+   "id": "custom_components/homeintent/proactive_session.py::_LATER_MINUTES_RE::a5ecbd527f",
    "datei": "custom_components/homeintent/proactive_session.py",
    "bereich": "_LATER_MINUTES_RE",
    "klasse": "SEMANTIC_SENTENCE_PATTERN",
