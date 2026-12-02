@@ -461,13 +461,16 @@ class MediaCommandSupport:
                     user_input, response,
                     f"{availability} Bitte nenne Sender und Ziel erneut.",
                 )
+            # Resolve spoken names against the current registry so a new
+            # namesake cannot silently narrow to an originally offered device.
             matches = [
-                entity for entity in candidates
-                if (named_ids or place is not None)
+                entity for entity in (entities if named_ids else candidates)
+                if entity.domain == "media_player"
+                and (named_ids or place is not None)
                 and (not named_ids or entity.entity_id in named_ids)
                 and (place is None or place.contains(entity))
             ]
-            if len(matches) == 1:
+            if len(matches) == 1 and matches[0].entity_id in player_options:
                 chosen = matches[0]
                 expected_config_entry_id = player_options[chosen.entity_id]
         elif pending.stage == "media_type" and pending.player_id is not None:

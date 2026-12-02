@@ -1560,3 +1560,34 @@ def test_player_clarification_does_not_choose_a_surviving_namesake(monkeypatch, 
         selected = house.say("In der Küche")
         assert selected.calls[-1][:2] == ("music_assistant", "play_media")
         assert selected.calls[-1][2]["entity_id"] == kitchen.entity_id
+
+
+@pytest.mark.parametrize("new_player_area", ["kitchen", "study"])
+def test_player_clarification_accounts_for_a_new_namesake(monkeypatch, new_player_area):
+    from _testhaus import HouseConversation
+
+    living = replace(_player(), friendly_name="Nord-Box")
+    kitchen = replace(
+        _player("media_player.kueche", area="Küche"),
+        area_id="kitchen", friendly_name="Nord-Box",
+    )
+    house = HouseConversation(monkeypatch, entities=[living, kitchen])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    assert "Welches Gerät" in house.say("Spiele den Sender Energy auf Nord Box").speech
+    house.entities.append(replace(
+        kitchen, entity_id="media_player.neu", area_id=new_player_area,
+        area_name="Küche" if new_player_area == "kitchen" else "Arbeitszimmer",
+    ))
+    selected = house.say("Auf Nord Box in der Küche")
+
+    if new_player_area == "kitchen":
+        assert "nicht eindeutig" in selected.speech
+        assert not selected.calls
+    else:
+        assert selected.calls[-1][:2] == ("music_assistant", "play_media")
+        assert selected.calls[-1][2]["entity_id"] == kitchen.entity_id
