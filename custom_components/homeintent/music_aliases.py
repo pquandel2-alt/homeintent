@@ -187,7 +187,11 @@ def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
             return None
         item_words = item_words[:scope]
     alias_start = separator + 1
-    if alias_start < len(words) and canonical[alias_start] in _POSSESSIVES:
+    if (
+        alias_start < len(words)
+        and alias_start not in quoted
+        and canonical[alias_start] in _POSSESSIVES
+    ):
         alias_start += 1
     alias_words = words[alias_start:]
     item = " ".join(item_words)

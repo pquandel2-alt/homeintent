@@ -1319,3 +1319,12 @@ def test_media_alias_ignores_type_words_inside_quoted_alias(possessive):
     assert parse_media_alias_request(
         f'Merke dir "Radio Gaga" als {possessive}„Radio Abend“'
     ) is None
+
+
+@pytest.mark.parametrize("alias", ['"Mein Abend" Sender', 'meinen „Mein Abend“ Sender'])
+def test_media_alias_preserves_possessive_inside_quoted_name(alias):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f'Merke dir "Radio Bob" als {alias}'
+    ) == MediaAliasRequest("create", "Mein Abend Sender", "Radio Bob", "radio")
