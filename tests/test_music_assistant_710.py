@@ -1011,7 +1011,7 @@ def test_radio_prefix_falls_back_to_a_typed_exact_station_search():
     assert result.plan.data["media_id"] == "library://radio/energy"
     calls = hass.services.async_call.await_args_list
     assert calls[0].args[2]["name"] == "Radio Energy"
-    assert "media_type" not in calls[0].args[2]
+    assert calls[0].args[2]["media_type"] == "radio"
     assert calls[1].args[2]["name"] == "Energy"
     assert calls[1].args[2]["media_type"] == "radio"
 
@@ -1037,19 +1037,31 @@ def test_radio_prefix_fallback_shares_the_request_timeout(monkeypatch):
     assert hass.services.async_call.await_count == 2
 
 
-def test_exact_radio_prefixed_library_name_wins_without_fallback():
-    hass = _hass({
-        "radio": [{"name": "Radio Bob", "uri": "library://radio/bob"}],
-    })
+@pytest.mark.parametrize("station", ["Bob", "Radio Bob", None])
+@pytest.mark.parametrize("source", ["Radio Bob", "den Sender Radio Bob"])
+def test_radio_prefix_ignores_non_radio_namesakes(station, source):
+    hass = _hass(_response(
+        tracks=[{"name": "Radio Bob", "uri": "library://track/bob"}],
+        radio=[{"name": station, "uri": "library://radio/bob"}] if station else [],
+    ))
     request = parse_media_request(
-        "Spiele Radio Bob auf dem Wohnzimmer Lautsprecher."
+        f"Spiele {source} auf dem Wohnzimmer Lautsprecher."
     )
 
     result = _resolve(hass, request, [_player()], satellite_area_id="living")
 
-    assert result is not None and result.plan is not None
-    assert result.plan.data["media_id"] == "library://radio/bob"
-    assert hass.services.async_call.await_count == 1
+    assert result is not None
+    if station is None:
+        assert result.plan is None
+        assert 'Radiosender „Bob“ finde ich' in result.spoken
+    else:
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == "library://radio/bob"
+        assert result.plan.data["media_type"] == "radio"
+    names = ["Radio Bob"] if station == "Radio Bob" else ["Radio Bob", "Bob"]
+    calls = hass.services.async_call.await_args_list
+    assert [call.args[2]["name"] for call in calls] == names
+    assert all(call.args[2]["media_type"] == "radio" for call in calls)
 
 
 def test_duplicate_search_results_offer_every_media_type_once():

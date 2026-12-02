@@ -82,10 +82,10 @@ sich dasselbe Neun-Sekunden-Zeitbudget.
 
 „Radio“ kann sowohl Bestandteil eines echten Namens wie `Radio Bob` als auch
 eine Typangabe wie in „Radio Energy“ sein. HomeIntent prüft deshalb zuerst den
-vollständigen Namen. Nur wenn dieser keinen exakten Treffer liefert, wird der
-Rest einmal als Radiosender gesucht. So gewinnt ein tatsächlich vorhandener
-Sender `Radio Bob`, während `Radio Energy` sicher den eindeutig belegten
-Radiosender `ENERGY` erreichen kann. Es gibt keine fest eingebaute Senderliste.
+vollständigen Namen unter den Radiosendern. Nur wenn diese Suche keinen exakten
+Treffer liefert, sucht HomeIntent den Namen ohne „Radio“ als Radiosender. So
+gewinnt ein tatsächlich vorhandener Sender `Radio Bob`, während `Radio Energy`
+den eindeutig belegten Radiosender `ENERGY` erreichen kann. Es gibt keine fest eingebaute Senderliste.
 
 Mehrere exakte Treffer, etwa ein Künstler und ein Titel mit demselben Namen,
 führen zu einer nach Medientyp deduplizierten Rückfrage. Mehrere Alben gleichen

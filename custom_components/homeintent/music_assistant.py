@@ -421,7 +421,12 @@ async def async_resolve_music_assistant(
         return None
 
     query = _query_as_said(request)
-    requested_type = request.media_type
+    radio_prefix = (
+        request.media_type in {None, "radio"}
+        and len(request.source_words) > 1
+        and request.source_words[0] == "radio"
+    )
+    requested_type = "radio" if radio_prefix else request.media_type
     try:
         # The initial full-name lookup and the optional structural ``Radio X``
         # retry share one deadline.  A fallback must not double latency.
@@ -435,19 +440,10 @@ async def async_resolve_music_assistant(
                 context=context,
             )
             items = searched.items
-            # ``Radio Bob`` may be the exact library name, while ``Radio
-            # Energy`` may be the natural German type plus the library name
-            # ``ENERGY``.  Preserve the exact full-name result first.  Only
-            # when it has no match, retry the bounded structural reading as a
-            # radio request; never maintain a station dictionary or use a
-            # fuzzy result.
-            if (
-                not items
-                and searched.status == "ok"
-                and requested_type is None
-                and len(request.source_words) > 1
-                and request.source_words[0] == "radio"
-            ):
+            # Compare the complete station name before treating "Radio" as
+            # a type prefix. Both searches are scoped to stations so an
+            # identically named track cannot intercept the request.
+            if radio_prefix and not items and searched.status == "ok":
                 fallback_words = request.source_words[1:]
                 fallback_query = (
                     _as_said(request.text, fallback_words)
@@ -463,7 +459,6 @@ async def async_resolve_music_assistant(
                     context=context,
                 )
                 query = fallback_query
-                requested_type = "radio"
                 items = searched.items
     except TimeoutError:
         return MusicAssistantResolution(
