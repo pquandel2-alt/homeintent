@@ -1335,3 +1335,32 @@ def test_radio_search_preserves_punctuation_inside_the_sender_name(source, expec
     assert result is not None and result.plan is not None
     assert result.plan.data["media_id"] == "library://radio/njoy"
     assert [call.args[2]["name"] for call in hass.services.async_call.await_args_list] == expected_queries
+
+
+@pytest.mark.parametrize("reply", ["Den Sender im Wohnzimmer", "Den Sender in der Küche", "Den Sender auf Küchenbox"])
+def test_media_type_reply_respects_the_original_player(monkeypatch, reply):
+    from _testhaus import HouseConversation
+
+    kitchen = replace(
+        _player("media_player.kueche", area="Küche"),
+        friendly_name="Küchenbox", area_id="kitchen",
+    )
+    house = HouseConversation(monkeypatch, entities=[_player(), kitchen])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        tracks=[{"name": "Energy", "uri": "library://track/energy"}],
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    first = house.say("Spiele Energy im Wohnzimmer.")
+    second = house.say(reply)
+
+    assert "Welche meinst du?" in first.speech
+    if reply == "Den Sender im Wohnzimmer":
+        assert second.calls[-1][:2] == ("music_assistant", "play_media")
+        assert second.calls[-1][2]["entity_id"] == "media_player.wohnzimmer"
+        assert second.calls[-1][2]["media_id"] == "library://radio/energy"
+    else:
+        assert not second.calls
+        assert "Lautsprecher" in second.speech

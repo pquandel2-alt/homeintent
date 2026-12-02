@@ -441,17 +441,17 @@ class MediaCommandSupport:
                 response,
                 "Die Medienänderung widerspricht dem offenen Auftrag; ich habe nichts gestartet.",
             )
+        fields, _ = utterance_fields(user_input.text, entities)
+        named_ids = {
+            entity_id for field in fields if field.kind == "target"
+            for entity_id in field.registry_ids
+        }
+        place = next(
+            (field.place for field in fields
+             if field.place is not None and field.place.kind is PlaceKind.AREA),
+            None,
+        )
         if pending.stage == "player":
-            fields, _ = utterance_fields(user_input.text, entities)
-            named_ids = {
-                entity_id for field in fields if field.kind == "target"
-                for entity_id in field.registry_ids
-            }
-            place = next(
-                (field.place for field in fields
-                 if field.place is not None and field.place.kind is PlaceKind.AREA),
-                None,
-            )
             matches = [
                 entity for entity in entities
                 if entity.entity_id in pending.player_ids
@@ -473,6 +473,16 @@ class MediaCommandSupport:
                     ),
                     None,
                 )
+        if chosen is not None and (
+            (named_ids and chosen.entity_id not in named_ids)
+            or (place is not None and not place.contains(chosen))
+        ):
+            return self._result(
+                user_input,
+                response,
+                "Der genannte Lautsprecher oder Raum passt nicht zur Rückfrage. "
+                "Bitte nenne Sender und Ziel erneut, wenn du den Lautsprecher wechseln möchtest.",
+            )
         if chosen is None:
             return self._result(
                 user_input,
