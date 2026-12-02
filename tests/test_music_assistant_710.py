@@ -1511,3 +1511,35 @@ def test_player_clarification_closes_when_all_offered_players_disappear(monkeypa
 
     house.entities[:] = [player, other]
     assert not house.say("Im Wohnzimmer").calls
+
+
+@pytest.mark.parametrize("removes_player", [False, True])
+def test_player_clarification_does_not_choose_a_surviving_namesake(monkeypatch, removes_player):
+    from _testhaus import HouseConversation
+
+    living = replace(_player(), friendly_name="Nord-Box")
+    kitchen = replace(
+        _player("media_player.kueche", area="Küche"),
+        area_id="kitchen", friendly_name="Nord-Box",
+    )
+    house = HouseConversation(monkeypatch, entities=[living, kitchen])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    assert "Welches Gerät" in house.say("Spiele den Sender Energy auf Nord Box").speech
+    if removes_player:
+        house.entities.remove(living)
+
+    ambiguous = house.say("Auf Nord Box")
+    assert not ambiguous.calls
+    if removes_player:
+        assert "erneut" in ambiguous.speech
+        house.entities.append(living)
+        assert not house.say("In der Küche").calls
+    else:
+        selected = house.say("In der Küche")
+        assert selected.calls[-1][:2] == ("music_assistant", "play_media")
+        assert selected.calls[-1][2]["entity_id"] == kitchen.entity_id
