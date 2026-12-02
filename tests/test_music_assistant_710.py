@@ -1614,3 +1614,23 @@ def test_room_selection_keeps_unavailable_music_assistant_players(has_available_
     else:
         assert "nicht verfügbar" in result.spoken
     hass.services.async_call.assert_not_awaited()
+
+
+@pytest.mark.parametrize("bad_entry", [None, {"uri": "library://radio/other"}, {"name": " "}])
+@pytest.mark.parametrize("bucket", ["radio", "tracks"])
+def test_radio_search_requires_usable_names_in_relevant_results(bad_entry, bucket):
+    response = _response(radio=[{"name": "Bob", "uri": "library://radio/bob"}])
+    response[bucket].append(bad_entry)
+    hass = _hass(response)
+    request = parse_media_request("Spiele den Sender Bob im Wohnzimmer.")
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    if bucket == "radio":
+        assert result.plan is None
+        assert "keine gültige Suchantwort" in result.spoken
+    else:
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == "library://radio/bob"
+    assert hass.services.async_call.await_count == 1

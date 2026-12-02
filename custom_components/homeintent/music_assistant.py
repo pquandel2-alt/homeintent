@@ -231,9 +231,11 @@ def _exact_search_result(
             return MusicAssistantSearchResult("limited")
         for raw in entries:
             if not isinstance(raw, Mapping):
-                continue
+                return MusicAssistantSearchResult("malformed")
             name = raw.get("name")
-            if not isinstance(name, str) or not name.strip() or not _number_name_equivalent(name, query):
+            if not isinstance(name, str) or not name.strip():
+                return MusicAssistantSearchResult("malformed")
+            if not _number_name_equivalent(name, query):
                 continue
             uri = raw.get("uri")
             if not isinstance(uri, str) or not is_safe_music_assistant_media_id(uri):
