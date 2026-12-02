@@ -701,8 +701,17 @@ def test_confirmed_personal_media_alias_is_revalidated_before_playback(
     assert played.calls[-1][2]["media_id"] == "library://radio/42"
 
 
-@pytest.mark.parametrize("title", ["Hitradio antenne 1 - 90er", "Musik als Medizin"])
-def test_media_alias_accepts_type_in_spoken_alias_and_plays_it(monkeypatch, tmp_path, title):
+@pytest.mark.parametrize(
+    ("title", "spoken_title"),
+    [
+        ("Hitradio antenne 1 - 90er", '"Hitradio antenne 1 - 90er"'),
+        ("Musik als Medizin", '"Musik als Medizin"'),
+        ("Musik als Medizin", "»Musik als Medizin«"),
+        ("Musik als Medizin", "«Musik als Medizin»"),
+        ("Musik als Medizin", "“Musik als Medizin”"),
+    ],
+)
+def test_media_alias_accepts_type_in_spoken_alias_and_plays_it(monkeypatch, tmp_path, title, spoken_title):
     """Regression for #40: the MA title itself need not start with its type."""
     from _testhaus import HouseConversation
 
@@ -719,15 +728,16 @@ def test_media_alias_accepts_type_in_spoken_alias_and_plays_it(monkeypatch, tmp_
         ]
     )
 
-    preview = house.say(
-        f'Merke dir "{title}" als meinen 90er Sender'
-    )
+    preview = house.say(f"Merke dir {spoken_title} als meinen 90er Sender")
+    assert preview.calls[0][:2] == ("music_assistant", "search")
+    assert preview.calls[0][2]["name"] == title
     assert "Soll ich" in preview.speech
     assert house.say("Ja").speech.startswith("Gespeichert")
 
     played = house.say("Spiele meinen 90er Sender im Wohnzimmer")
 
     assert played.calls[-1][:2] == ("music_assistant", "play_media")
+    assert played.calls[-1][2]["entity_id"] == "media_player.wohnzimmer"
     assert played.calls[-1][2]["media_id"] == "library://radio/90er"
 
 
