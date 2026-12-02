@@ -337,3 +337,35 @@ def test_destination_error_does_not_replace_compound_or_temporal_handling(monkey
 
     assert "Zielangabe" not in turn.speech
     assert not turn.calls
+
+
+@pytest.mark.parametrize("reply", ["Auf Nord Box im Polraum", "Spiel es im Polraum"])
+def test_radio_dialog_disambiguates_shared_alias_by_room(monkeypatch, reply):
+    studio = _studio_player(friendly_name="Nord-Box", aliases=())
+    kitchen = _studio_player(
+        entity_id="media_player.ma_kueche",
+        friendly_name="Nord-Box",
+        aliases=(),
+        area_id="kueche",
+        area_name="Küche",
+    )
+    house = HouseConversation(monkeypatch, entities=[studio, kitchen])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "WDR 2", "uri": "library://radio/wdr2"}]
+    )
+
+    first = house.say("Spiele den Sender WDR zwei auf Nord Box")
+    still_ambiguous = house.say("Auf Nord Box")
+    selected = house.say(reply)
+
+    assert "Nord-Box (Polraum)" in first.speech
+    assert "Nord-Box (Küche)" in first.speech
+    assert not first.calls
+    assert not still_ambiguous.calls
+    assert [(domain, service) for domain, service, _ in selected.calls] == [
+        ("music_assistant", "search"), ("music_assistant", "play_media"),
+    ]
+    assert selected.calls[-1][2]["entity_id"] == studio.entity_id
+    assert selected.calls[-1][2]["media_id"] == "library://radio/wdr2"

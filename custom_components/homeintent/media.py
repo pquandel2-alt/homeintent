@@ -19,6 +19,7 @@ Home-Assistant-free and deterministic.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -889,9 +890,17 @@ def resolve_media_player(
             candidates = playing
     if len(candidates) != 1:
         options = candidates or players
+        name_keys = [tuple(_words(player.friendly_name)) for player in options]
+        name_counts = Counter(name_keys)
+        labels = [
+            f"{player.friendly_name} ({player.area_name})"
+            if player.area_name and name_counts[key] > 1
+            else player.friendly_name
+            for player, key in zip(options, name_keys, strict=True)
+        ]
         return MediaPlayerResolution(
             None,
-            f"Welches Gerät meinst du: {_listed([player.friendly_name for player in options])}?",
+            f"Welches Gerät meinst du: {_listed(labels)}?",
             question=True,
             candidates=tuple(options),
         )

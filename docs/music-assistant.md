@@ -50,7 +50,9 @@ bleiben mehrdeutig und führen zu keiner Ausführung.
 Bei überlappenden Lautsprechernamen zählt die vollständige Namensphrase.
 „Nord Box“ kann dadurch den Alias „Nord-Box“ ansprechen, auch wenn ein anderes
 Gerät „Nord“ heißt. Teilen sich verfügbare Player denselben Namen, fragt
-HomeIntent nach. Bei einem ausdrücklich benannten, nicht verfügbaren
+HomeIntent mit den bekannten Raumnamen nach. „Auf Nord Box im Polraum“
+kann die Auswahl auf den Player in diesem Raum eingrenzen. Bei einem
+ausdrücklich benannten, nicht verfügbaren
 Lautsprecher meldet HomeIntent den Fehler, bevor es nach dem Sender sucht.
 Steht eine unbekannte Zielangabe am Ende des Wiedergabewunsches, wiederholt
 HomeIntent sie in der Fehlermeldung. Bei „Spiele WDR zwei auf West Box“ nennt

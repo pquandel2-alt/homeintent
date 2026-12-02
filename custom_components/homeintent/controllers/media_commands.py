@@ -33,6 +33,8 @@ from ..nlu.automation_confirmation import ConfirmationReply, classify_confirmati
 from ..nlu.clause_binding import analyse_clause_bindings
 from ..nlu.composition import independent_predicate_clauses
 from ..nlu.language_frontend import LanguageDocument, analyse_language
+from ..nlu.place_model import PlaceKind
+from ..nlu.self_correction import utterance_fields
 from ..nlu.semantic_utterance import analyse_utterance
 from ..security_control import conversation_user_id
 
@@ -440,15 +442,22 @@ class MediaCommandSupport:
                 "Die Medienänderung widerspricht dem offenen Auftrag; ich habe nichts gestartet.",
             )
         if pending.stage == "player":
-            candidates = [
-                entity
-                for entity in entities
-                if entity.entity_id in pending.player_ids
-            ]
+            fields, _ = utterance_fields(user_input.text, entities)
+            named_ids = {
+                entity_id for field in fields if field.kind == "target"
+                for entity_id in field.registry_ids
+            }
+            place = next(
+                (field.place for field in fields
+                 if field.place is not None and field.place.kind is PlaceKind.AREA),
+                None,
+            )
             matches = [
-                entity
-                for entity in candidates
-                if _media_selection_matches(user_input.text, entity)
+                entity for entity in entities
+                if entity.entity_id in pending.player_ids
+                and (named_ids or place is not None)
+                and (not named_ids or entity.entity_id in named_ids)
+                and (place is None or place.contains(entity))
             ]
             if len(matches) == 1:
                 chosen = matches[0]
