@@ -192,7 +192,7 @@ def _number_name_equivalent(left: str, right: str) -> bool:
 
 
 def _search_name_variants(name: str) -> tuple[str, ...]:
-    """Bounded service-search spellings for STT number words.
+    """Bounded service-search spellings for numeric names.
 
     Music Assistant may filter before returning results, so accepting an
     equivalent returned name is insufficient when ``eins live`` does not make
@@ -200,17 +200,19 @@ def _search_name_variants(name: str) -> tuple[str, ...]:
     are tried after the original query.
     """
 
-    original_parts = tuple(media_words(name))
-    parts = _number_name_parts(original_parts)
-    if not parts or parts == original_parts:
+    parts = _numeric_name_runs(name)
+    if not any(part.isdigit() for part in parts):
         return (name,)
     compact = parts[0]
     for previous, part in zip(parts, parts[1:]):
         if previous[-1].isdigit() == part[0].isdigit():
             compact += " "
         compact += part
-    candidates = (name, " ".join(parts), compact)
-    return tuple(dict.fromkeys(candidate for candidate in candidates if candidate))
+    original = normalize_for_compare(name)
+    variants = dict.fromkeys(
+        variant for variant in (" ".join(parts), compact) if variant != original
+    )
+    return (name, *variants)
 
 
 def _exact_search_result(

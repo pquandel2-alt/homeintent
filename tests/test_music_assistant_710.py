@@ -1260,3 +1260,24 @@ def test_station_number_variants_preserve_word_boundaries(spoken, library_name, 
     assert (result.plan is not None) == matches
     if spoken == "WDR eins zwei":
         assert all("12" not in call.args[2]["name"] for call in hass.services.async_call.await_args_list)
+
+
+@pytest.mark.parametrize(
+    ("spoken", "library_name"),
+    [("WDR 2", "WDR2"), ("1LIVE", "1 Live")],
+)
+def test_radio_digit_spelling_retries_the_other_word_boundary(spoken, library_name):
+    hass = _hass()
+    hass.services.async_call.side_effect = [
+        _response(),
+        _response(radio=[{"name": library_name, "uri": "library://radio/number"}]),
+    ]
+    request = parse_media_request(f"Spiele den Sender {spoken} im Wohnzimmer.", [_player()])
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None and result.plan is not None
+    assert result.plan.data["media_id"] == "library://radio/number"
+    assert [call.args[2]["name"].casefold() for call in hass.services.async_call.await_args_list] == [
+        spoken.casefold(), library_name.casefold(),
+    ]
