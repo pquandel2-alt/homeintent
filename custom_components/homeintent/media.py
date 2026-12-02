@@ -477,14 +477,19 @@ def _parse_play_request(
         and (index == len(words) - 1 or index in action_positions or light_action)
     )
 
+    source_candidates = {
+        index: word for index, word in enumerate(words)
+        if index not in excluded and index not in blocked
+    }
+    source_vocabulary = set(source_candidates.values())
     marked_types = [
         kind for kind, markers in _TYPE_MARKERS.items()
-        if present & markers
+        if source_vocabulary & markers
     ]
     media_type = marked_types[0] if len(marked_types) == 1 else None
     marker_words = _TYPE_MARKERS[media_type] if media_type is not None else frozenset()
-    library_only = bool(present & _LIBRARY_MARKERS)
-    for index, word in enumerate(words):
+    library_only = bool(source_vocabulary & _LIBRARY_MARKERS)
+    for index, word in source_candidates.items():
         if word in marker_words or word in _LIBRARY_MARKERS:
             excluded.add(index)
             if index > 0 and words[index - 1] in {"der", "die", "das", "den", "dem"}:

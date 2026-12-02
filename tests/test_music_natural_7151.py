@@ -420,3 +420,34 @@ def test_radio_player_clarification_keeps_sender_punctuation(monkeypatch, source
     assert selected.calls[-1][:2] == ("music_assistant", "play_media")
     assert selected.calls[-1][2]["media_id"] == "library://radio/njoy"
     assert selected.calls[-1][2]["entity_id"] == player.entity_id
+
+
+@pytest.mark.parametrize(
+    ("source", "speaker", "media_type", "library_only"),
+    [
+        ("WDR zwei", "Sender Box", None, False),
+        ("den Sender WDR zwei", "Titel Box", "radio", False),
+        ("den Sender WDR zwei", "Favorit Box", "radio", False),
+        ("meinen gespeicherten Sender WDR zwei", "Titel Box", "radio", True),
+    ],
+)
+def test_radio_source_options_do_not_leak_from_speaker_names(
+    monkeypatch, source, speaker, media_type, library_only,
+):
+    player = _studio_player(friendly_name=speaker, aliases=())
+    house = HouseConversation(monkeypatch, entities=[player])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "WDR 2", "uri": "library://radio/wdr2"}]
+    )
+
+    turn = house.say(f"Spiele {source} auf {speaker}")
+
+    assert turn.calls, turn.speech
+    assert turn.calls[0][:2] == ("music_assistant", "search")
+    assert turn.calls[0][2]["name"] == "WDR zwei"
+    assert turn.calls[0][2].get("media_type") == media_type
+    assert turn.calls[0][2]["library_only"] is library_only
+    assert turn.calls[-1][:2] == ("music_assistant", "play_media")
+    assert turn.calls[-1][2]["entity_id"] == player.entity_id
