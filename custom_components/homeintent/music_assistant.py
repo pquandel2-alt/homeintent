@@ -157,18 +157,6 @@ def _available(hass: HomeAssistant, service: str) -> bool:
     return bool(checker and checker(DOMAIN, service))
 
 
-def _safe_item(raw: object, media_type: str) -> MusicAssistantItem | None:
-    if not isinstance(raw, Mapping):
-        return None
-    name = raw.get("name")
-    uri = raw.get("uri")
-    if not isinstance(name, str) or not name.strip() or not isinstance(uri, str):
-        return None
-    if not is_safe_music_assistant_media_id(uri):
-        return None
-    return MusicAssistantItem(name.strip(), uri, media_type)
-
-
 def _number_name_parts(value: str) -> tuple[str, ...]:
     """Return the bounded speech-equivalent parts of one media name.
 
@@ -220,27 +208,26 @@ def _search_name_variants(name: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(candidate for candidate in candidates if candidate))
 
 
-def _exact_items(
+def _exact_search_result(
     response: object, query: str, requested_type: str | None
-) -> tuple[MusicAssistantItem, ...]:
+) -> MusicAssistantSearchResult:
     if not isinstance(response, Mapping):
-        return ()
-    wanted = normalize_for_compare(query)
+        return MusicAssistantSearchResult("malformed")
     found: dict[tuple[str, str], MusicAssistantItem] = {}
     for key, media_type in _RESPONSE_KEYS.items():
         if requested_type is not None and media_type != requested_type:
             continue
-        raw_items = response.get(key, ())
-        if not isinstance(raw_items, (list, tuple)):
-            continue
-        for raw in raw_items:
-            item = _safe_item(raw, media_type)
-            if item is not None and (
-                normalize_for_compare(item.name) == wanted
-                or _number_name_equivalent(item.name, query)
-            ):
-                found[(item.media_type, item.uri)] = item
-    return tuple(found.values())
+        for raw in response[key]:
+            if not isinstance(raw, Mapping):
+                continue
+            name = raw.get("name")
+            if not isinstance(name, str) or not name.strip() or not _number_name_equivalent(name, query):
+                continue
+            uri = raw.get("uri")
+            if not isinstance(uri, str) or not is_safe_music_assistant_media_id(uri):
+                return MusicAssistantSearchResult("unsafe")
+            found[(media_type, uri)] = MusicAssistantItem(name.strip(), uri, media_type)
+    return MusicAssistantSearchResult("ok", tuple(found.values()))
 
 
 def _valid_search_response(response: object) -> bool:
@@ -305,10 +292,10 @@ async def async_search_exact_music_assistant(
                 if not _valid_search_response(response):
                     _LOGGER.warning("HomeIntent Music Assistant returned a malformed search response")
                     return MusicAssistantSearchResult("malformed")
-                items = _exact_items(response, name, media_type)
-                if not items and _has_raw_exact_name(response, name, media_type):
-                    return MusicAssistantSearchResult("unsafe")
-                for item in items:
+                result = _exact_search_result(response, name, media_type)
+                if result.status != "ok":
+                    return result
+                for item in result.items:
                     found.setdefault((item.media_type, item.uri), item)
     except TimeoutError:
         _LOGGER.warning("HomeIntent Music Assistant library search timed out")
@@ -530,27 +517,6 @@ async def async_resolve_music_assistant(
         f"{player.friendly_name} spielt {_TYPE_NAMES[item.media_type]} „{item.name}“.",
         media_plan=typed,
     )
-
-
-def _has_raw_exact_name(response: object, query: str, requested_type: str | None) -> bool:
-    if not isinstance(response, Mapping):
-        return False
-    wanted = normalize_for_compare(query)
-    for key, media_type in _RESPONSE_KEYS.items():
-        if requested_type is not None and requested_type != media_type:
-            continue
-        values = response.get(key, ())
-        if isinstance(values, (list, tuple)) and any(
-            isinstance(value, Mapping)
-            and isinstance(value.get("name"), str)
-            and (
-                normalize_for_compare(value["name"]) == wanted
-                or _number_name_equivalent(value["name"], query)
-            )
-            for value in values
-        ):
-            return True
-    return False
 
 
 __all__ = (

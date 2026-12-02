@@ -1200,3 +1200,23 @@ def test_radio_number_spellings_check_all_matches_and_deduplicate(second_uri):
     assert [call.args[2]["name"] for call in hass.services.async_call.await_args_list] == [
         "eins live", "1 live", "1live",
     ]
+
+
+@pytest.mark.parametrize("invalid_first", [False, True])
+@pytest.mark.parametrize("invalid_name", ["Radio Bob", "Radio Bobby"])
+def test_radio_search_does_not_hide_invalid_exact_matches(invalid_first, invalid_name):
+    valid = {"name": "Radio Bob", "uri": "library://radio/bob"}
+    invalid = {"name": invalid_name, "uri": "https://example.invalid/live"}
+    hass = _hass(_response(radio=[invalid, valid] if invalid_first else [valid, invalid]))
+    request = parse_media_request("Spiele Radio Bob im Wohnzimmer.")
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    if invalid_name == valid["name"]:
+        assert result.plan is None
+        assert "keine sichere Media-ID" in result.spoken
+    else:
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == valid["uri"]
+    assert hass.services.async_call.await_count == 1
