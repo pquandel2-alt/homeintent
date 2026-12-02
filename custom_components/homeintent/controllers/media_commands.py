@@ -462,7 +462,11 @@ class MediaCommandSupport:
             if len(matches) == 1:
                 chosen = matches[0]
         elif pending.stage == "media_type" and pending.player_id is not None:
-            media_type = _selected_media_type(user_input.text, pending.media_types)
+            type_text = list(user_input.text)
+            for field in fields:
+                if field.registry_ids or field.kind == "place":
+                    type_text[field.start:field.end] = " " * (field.end - field.start)
+            media_type = _selected_media_type("".join(type_text), pending.media_types)
             if media_type is not None:
                 request = replace(request, media_type=media_type)
                 chosen = next(

@@ -1375,3 +1375,31 @@ def test_media_type_reply_respects_the_original_player(monkeypatch, reply, match
     else:
         assert not second.calls
         assert "Lautsprecher" in second.speech
+
+
+@pytest.mark.parametrize(
+    ("reply", "selects_radio"),
+    [("Auf Titel Box", False), ("Den Sender auf Titel Box", True)],
+)
+def test_media_type_reply_ignores_type_words_in_player_name(monkeypatch, reply, selects_radio):
+    from _testhaus import HouseConversation
+
+    player = replace(_player(), friendly_name="Titel Box")
+    house = HouseConversation(monkeypatch, entities=[player])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        tracks=[{"name": "Energy", "uri": "library://track/energy"}],
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    first = house.say("Spiele Energy auf Titel Box")
+    second = house.say(reply)
+
+    assert "Welche meinst du?" in first.speech
+    if selects_radio:
+        assert second.calls[-1][:2] == ("music_assistant", "play_media")
+        assert second.calls[-1][2]["media_id"] == "library://radio/energy"
+    else:
+        assert not second.calls
+        assert "Medientyp" in second.speech
