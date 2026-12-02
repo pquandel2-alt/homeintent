@@ -688,6 +688,8 @@ def test_snooze_rechecks_live_state_and_stays_silent_when_resolved(tmp_path):
     ("Später", 30, "30 Minuten"),
     ("Jetzt nicht, frag mich in einer Viertelstunde erneut.", 15, "15 Minuten"),
     ("Nein, in 90min bitte.", 90, "1 Stunde und 30 Minuten"),
+    ("In 1000 Minuten.", 720, "12 Stunden"),
+    ("In 13h.", 720, "12 Stunden"),
 ])
 def test_snooze_expiry_with_garage_still_open_asks_again(tmp_path, answer, minutes, spoken_duration):
     world = _home_world(tmp_path)
