@@ -124,7 +124,9 @@ def classify_proposal_reply(text: str) -> ProposalReply | None:
         if re.search(r"(?:[-−–—－][+＋]*|[+＋]{2})\d", compact):
             return None
         # Ignore punctuation, but never silently remove part of a number.
-        if any(char.isnumeric() and not char.isdecimal() for char in text):
+        if re.search(r"[.,٫]\d", text) or any(
+            char.isnumeric() and not char.isdecimal() for char in text
+        ):
             return None
         fraction = match.group("fraction")
         if fraction:
