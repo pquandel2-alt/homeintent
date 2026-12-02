@@ -381,7 +381,8 @@ def test_radio_dialog_disambiguates_shared_alias_by_room(monkeypatch, reply):
 
 
 @pytest.mark.parametrize("unavailable_state", ["unavailable", "unknown"])
-def test_radio_does_not_replace_an_unavailable_namesake(monkeypatch, unavailable_state):
+@pytest.mark.parametrize("kitchen_state", ["idle", "unavailable"])
+def test_radio_does_not_replace_an_unavailable_namesake(monkeypatch, unavailable_state, kitchen_state):
     studio = _studio_player(friendly_name="Nord-Box", aliases=(), state=unavailable_state)
     kitchen = _studio_player(
         entity_id="media_player.ma_kueche",
@@ -389,6 +390,7 @@ def test_radio_does_not_replace_an_unavailable_namesake(monkeypatch, unavailable
         aliases=(),
         area_id="kueche",
         area_name="Küche",
+        state=kitchen_state,
     )
     house = HouseConversation(monkeypatch, entities=[studio, kitchen])
     house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
@@ -399,15 +401,19 @@ def test_radio_does_not_replace_an_unavailable_namesake(monkeypatch, unavailable
 
     ambiguous = house.say("Spiele den Sender WDR 2 auf Nord Box")
     unavailable = house.say("Spiel es im Polraum")
-    available = house.say("Spiele den Sender WDR 2 auf Nord Box in der Küche")
+    kitchen_turn = house.say("Spiele den Sender WDR 2 auf Nord Box in der Küche")
 
     assert not ambiguous.calls
     assert "Nord-Box (Polraum)" in ambiguous.speech
     assert "Nord-Box (Küche)" in ambiguous.speech
     assert not unavailable.calls
     assert "nicht verfügbar" in unavailable.speech
-    assert available.calls[-1][:2] == ("music_assistant", "play_media")
-    assert available.calls[-1][2]["entity_id"] == kitchen.entity_id
+    if kitchen_state == "unavailable":
+        assert "nicht verfügbar" in kitchen_turn.speech
+        assert not kitchen_turn.calls
+    else:
+        assert kitchen_turn.calls[-1][:2] == ("music_assistant", "play_media")
+        assert kitchen_turn.calls[-1][2]["entity_id"] == kitchen.entity_id
 
 
 @pytest.mark.parametrize("source", ["den Sender N-JOY", "Radio N-JOY"])

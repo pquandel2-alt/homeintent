@@ -376,7 +376,7 @@ async def async_resolve_music_assistant(
         named_players=named,
     )
     player = all_target.player
-    if player in unavailable_named or (named and len(named) == len(unavailable_named)):
+    if player in unavailable_named:
         return MusicAssistantResolution(
             None, "Der genannte Lautsprecher ist gerade nicht verfügbar."
         )
