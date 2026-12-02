@@ -52,6 +52,9 @@ Bei überlappenden Lautsprechernamen zählt die vollständige Namensphrase.
 Gerät „Nord“ heißt. Teilen sich verfügbare Player denselben Namen, fragt
 HomeIntent nach. Bei einem ausdrücklich benannten, nicht verfügbaren
 Lautsprecher meldet HomeIntent den Fehler, bevor es nach dem Sender sucht.
+Steht eine unbekannte Zielangabe am Ende des Wiedergabewunsches, wiederholt
+HomeIntent sie in der Fehlermeldung. Bei „Spiele WDR zwei auf West Box“ nennt
+die Antwort beispielsweise „auf West Box“. Die Wiedergabe bleibt aus.
 
 Home Assistant kann denselben Sonos-Lautsprecher als native Sonos-Entity und
 als Music-Assistant-Player zeigen. Nennt die Äußerung ausdrücklich die native

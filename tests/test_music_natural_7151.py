@@ -284,7 +284,6 @@ def test_radio_uses_exact_speaker_name_or_alias(monkeypatch, spoken_name):
     [
         ("Nord Box", "unavailable", "Nord", "nicht verfügbar"),
         ("Nord Box", "idle", "Nord Box", "Welches Gerät meinst du"),
-        ("West Box", "idle", "Nord", "nichts ausgeführt"),
     ],
 )
 def test_unresolved_speaker_never_starts_another_player(
@@ -301,4 +300,40 @@ def test_unresolved_speaker_never_starts_another_player(
     turn = house.say(f"Spiele den Sender WDR zwei auf {spoken_name}")
 
     assert expected_speech.casefold() in turn.speech.casefold()
+    assert not turn.calls
+
+
+@pytest.mark.parametrize(
+    ("text", "destination"),
+    [
+        ("Spiele den Sender WDR zwei auf West Box", "auf West Box"),
+        ("Spiele Radio Energy über die Nord-Box", "über die Nord-Box"),
+        ("Spiele eins live im Quirlomat", "im Quirlomat"),
+    ],
+)
+def test_unknown_radio_destination_is_reported_without_search(monkeypatch, text, destination):
+    house = HouseConversation(monkeypatch, entities=[_studio_player()], area="polraum")
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+
+    turn = house.say(text)
+
+    assert f"Zielangabe „{destination}“" in turn.speech
+    assert "Lautsprecher oder Raum" in turn.speech
+    assert not turn.calls
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Spiele 1live auf West Box und pausiere im Polraum",
+        "Spiele 1live morgen auf West Box",
+    ],
+)
+def test_destination_error_does_not_replace_compound_or_temporal_handling(monkeypatch, text):
+    house = HouseConversation(monkeypatch, entities=[_studio_player()], area="polraum")
+
+    turn = house.say(text)
+
+    assert "Zielangabe" not in turn.speech
     assert not turn.calls

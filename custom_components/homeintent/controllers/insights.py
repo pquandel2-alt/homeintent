@@ -528,6 +528,14 @@ class InsightsController(MediaCommandSupport):
             request.op != "query"
             and not media_reading_complete(user_input.text, request, entities)
         ):
+            destination = coverage.unresolved_play_destination(user_input.text)
+            if destination is not None:
+                return self._result(
+                    user_input,
+                    response,
+                    f"Die Zielangabe „{destination}“ kann ich keinem Lautsprecher oder Raum "
+                    "eindeutig zuordnen. Ich habe nichts gestartet.",
+                )
             # 7.13.1: the bounded media reading explains only part of the
             # sentence (a further clause, an unknown word, a second place or
             # target).  It never writes then; the shared multi-command
