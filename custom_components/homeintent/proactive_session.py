@@ -119,7 +119,7 @@ def classify_proposal_reply(text: str) -> ProposalReply | None:
     if normalized in _LATER:
         return ProposalReply(ProposalChoice.LATER, DEFAULT_SNOOZE)
     match = _LATER_MINUTES_RE.fullmatch(normalized)
-    if match is not None and not re.search(r"[-−]\s*\d", text):
+    if match is not None and not re.search(r"[-−–—－]\s*\d", text):
         fraction = match.group("fraction")
         if fraction:
             return ProposalReply(ProposalChoice.LATER, timedelta(minutes=_FRACTION_MINUTES[fraction]))

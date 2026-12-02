@@ -102,6 +102,7 @@ def test_reply_classification(text, choice, minutes):
     "Nudeln", "egal", "ohne Namen", "Erinnere mich morgen an den Müll", "Wie spät ist es?",
     "In -5 Minuten.", "In − 5 Minuten.", "Frag mich in -1000 Stunden nochmal.",
     "In −٥ Minuten.",
+    "In –5 Minuten.", "In — 5 Minuten.", "In －５ Minuten.",
     "In einer halben Stunde das Licht ausschalten."
     "In einer Viertelstunde das Licht ausschalten.",
     "In anderthalb Stunden das Licht ausschalten.",
