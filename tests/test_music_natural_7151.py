@@ -454,7 +454,7 @@ def test_radio_source_options_do_not_leak_from_speaker_names(
 
 
 @pytest.mark.parametrize("namesake", [False, True])
-@pytest.mark.parametrize("source", ["den Sender Energy", "Radio Energy"])
+@pytest.mark.parametrize("source", ["den Sender Energy", "Radio Energy", "bitte Radio Energy", "doch mal Radio Energy"])
 def test_explicit_station_name_is_not_treated_as_a_speaker(monkeypatch, namesake, source):
     studio = _studio_player()
     entities = [studio]

@@ -406,7 +406,12 @@ def _parse_play_request(
         first = min(positions, default=-1)
         # An explicit station marker makes a following registry namesake
         # part of the source. A target preposition still binds the device.
-        radio_source = first > 1 and words[first - 1] == "radio" and first - 2 in action_positions
+        radio_source = False
+        if registry_media and first > 1 and words[first - 1] == "radio":
+            before_radio = first - 2
+            while before_radio >= 0 and words[before_radio] in _PLAY_SOURCE_FILLERS:
+                before_radio -= 1
+            radio_source = before_radio in action_positions
         if registry_media and first > 0 and (words[first - 1] in _TYPE_MARKERS["radio"] or radio_source):
             continue
         preceded_by_target_preposition = (
