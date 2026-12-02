@@ -205,6 +205,18 @@ def test_missing_play_capability_never_even_searches():
     hass.services.async_call.assert_not_awaited()
 
 
+@pytest.mark.parametrize(("search", "play"), [(False, True), (True, False)])
+def test_radio_prefix_requires_both_music_assistant_actions(search, play):
+    hass = _hass(search=search, play=play)
+    request = parse_media_request("Spiele Radio Bob auf dem Wohnzimmer Lautsprecher.")
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None and result.plan is None
+    assert "Music Assistant ist nicht verfügbar" in result.spoken
+    hass.services.async_call.assert_not_awaited()
+
+
 def test_library_service_failure_is_reported_without_a_write():
     hass = _hass()
     hass.services.async_call.side_effect = HomeAssistantError("provider detail")

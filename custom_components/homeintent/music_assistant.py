@@ -339,9 +339,19 @@ async def async_resolve_music_assistant(
         )
     if request.media_type is not None and request.media_type not in _SUPPORTED_TYPES:
         return MusicAssistantResolution(None, "Diesen Medientyp unterstütze ich nicht.")
-    explicit_library_request = request.media_type is not None or request.library_only
-    if not (_available(hass, SEARCH) and _available(hass, PLAY_MEDIA)):
-        if explicit_library_request:
+    radio_prefix = (
+        request.media_type in {None, "radio"}
+        and len(request.source_words) > 1
+        and request.source_words[0] == "radio"
+    )
+    requested_type = "radio" if radio_prefix else request.media_type
+    explicit_library_request = requested_type is not None or request.library_only
+    search_available = _available(hass, SEARCH)
+    playback_available = _available(hass, PLAY_MEDIA)
+    if not (search_available and playback_available):
+        if request.media_type is not None or request.library_only or (
+            radio_prefix and (search_available or playback_available)
+        ):
             return MusicAssistantResolution(
                 None, "Music Assistant ist nicht verfügbar; ich habe nichts gestartet."
             )
@@ -424,12 +434,6 @@ async def async_resolve_music_assistant(
         return None
 
     query = media_source_as_said(request)
-    radio_prefix = (
-        request.media_type in {None, "radio"}
-        and len(request.source_words) > 1
-        and request.source_words[0] == "radio"
-    )
-    requested_type = "radio" if radio_prefix else request.media_type
     try:
         # The initial full-name lookup and the optional structural ``Radio X``
         # retry share one deadline.  A fallback must not double latency.
