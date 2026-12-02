@@ -226,9 +226,15 @@ def test_media_alias_instance_ignores_non_player_entities(include_player):
     assert not result.candidates
 
 
+@pytest.mark.parametrize("followup", [False, True])
 @pytest.mark.parametrize("named_count", [0, 1, 2])
-def test_media_alias_instance_prefers_player_names_over_room_names(named_count):
-    from homeintent.music_aliases import MediaAliasRequest, resolve_music_assistant_instance
+def test_media_alias_instance_prefers_player_names_over_room_names(named_count, followup):
+    from homeintent.music_aliases import (
+        MediaAliasRequest,
+        PendingMediaAliasInstanceSelection,
+        resolve_music_assistant_instance,
+        select_music_assistant_instance,
+    )
 
     room_player = replace(_player(), area_name="Studio", friendly_name="Deckenbox")
     other_players = [
@@ -238,9 +244,15 @@ def test_media_alias_instance_prefers_player_names_over_room_names(named_count):
     ]
     request = MediaAliasRequest("create", "Abend Sender", "Radio Bob", "radio", "Studio")
 
-    result = resolve_music_assistant_instance(
-        request, [room_player, *other_players], satellite_area_id=None,
-    )
+    players = [room_player, *other_players]
+    if followup:
+        # Force the dialog even when the room spelling alone would be unique.
+        original = replace(request, instance_hint="Unbekannte Box")
+        offered = resolve_music_assistant_instance(original, players, satellite_area_id=None)
+        pending = PendingMediaAliasInstanceSelection(original, "admin", offered.candidates)
+        result = select_music_assistant_instance("Studio.", pending, players)
+    else:
+        result = resolve_music_assistant_instance(request, players, satellite_area_id=None)
 
     if named_count == 2:
         assert result.config_entry_id is None

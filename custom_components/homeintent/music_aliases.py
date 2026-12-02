@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Sequence
 
@@ -314,21 +314,11 @@ def select_music_assistant_instance(
         and entity.integration == DOMAIN
         and entity.config_entry_id == offered[entity.entity_id].config_entry_id
     ]
-    wanted = normalize_for_compare(text.strip().rstrip(".!?"))
-    matches = [
-        entity for entity in live
-        if wanted in {
-            normalize_for_compare(entity.friendly_name),
-            normalize_for_compare(entity.area_name or ""),
-            normalize_for_compare(entity.entity_id),
-            *(normalize_for_compare(alias) for alias in entity.aliases),
-        }
-    ]
-    if len(matches) != 1:
+    hint = text.strip().rstrip(".!?").strip()
+    if not hint:
         return MusicAssistantInstanceResolution(None, None, pending.candidates)
-    chosen = matches[0]
-    return MusicAssistantInstanceResolution(
-        str(chosen.config_entry_id), chosen.entity_id
+    return resolve_music_assistant_instance(
+        replace(pending.request, instance_hint=hint), live, satellite_area_id=None,
     )
 
 
