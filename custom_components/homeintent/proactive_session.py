@@ -74,8 +74,9 @@ _LATER = frozenset({
 })
 _LATER_MINUTES_RE = re.compile(
     r"^(?:erinnere\s+mich|frag\s+mich|sag\s+es\s+mir)?\s*(?:bitte\s+)?"
-    r"in\s+(?P<n>\d+|einer|eins|zwei|drei|fuenf|zehn|fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)\s+"
-    r"(?P<unit>minute|minuten|stunde|stunden)(?:\s+nochmal|\s+noch\s+einmal|\s+erneut)?(?:\s+bitte)?$"
+    r"in\s+(?:(?P<half_hour>einer\s+halben\s+stunde)|"
+    r"(?P<n>\d+|einer|eins|zwei|drei|fuenf|zehn|fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)\s+"
+    r"(?P<unit>minute|minuten|stunde|stunden))(?:\s+nochmal|\s+noch\s+einmal|\s+erneut)?(?:\s+bitte)?$"
 )
 _NUMBER_WORDS = {
     "einer": 1, "eins": 1, "zwei": 2, "drei": 3, "fuenf": 5, "zehn": 10,
@@ -109,6 +110,8 @@ def classify_proposal_reply(text: str) -> ProposalReply | None:
         return ProposalReply(ProposalChoice.LATER, DEFAULT_SNOOZE)
     match = _LATER_MINUTES_RE.fullmatch(normalized)
     if match is not None and not re.search(r"[-−]\s*[0-9]", text):
+        if match.group("half_hour"):
+            return ProposalReply(ProposalChoice.LATER, timedelta(minutes=30))
         raw = match.group("n")
         unit = timedelta(hours=1) if match.group("unit").startswith("stunde") else timedelta(minutes=1)
         if raw.isdecimal():

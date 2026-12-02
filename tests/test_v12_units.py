@@ -63,6 +63,8 @@ from homeintent.proactive_model import AutoOperator
     ("Erinnere mich in 20 Minuten.", ProposalChoice.LATER, 20),
     ("erinnere mich in zwanzig minuten", ProposalChoice.LATER, 20),
     ("In einer Stunde", ProposalChoice.LATER, 60),
+    ("In einer halben Stunde", ProposalChoice.LATER, 30),
+    ("Frag mich in einer halben Stunde nochmal.", ProposalChoice.LATER, 30),
     ("Frag mich in 5 Minuten nochmal", ProposalChoice.LATER, 5),
     ("in 999 stunden", ProposalChoice.LATER, 720),
     ("in 1000 Minuten", ProposalChoice.LATER, 720),
@@ -81,6 +83,7 @@ def test_reply_classification(text, choice, minutes):
     "Lösche alle Timer.", "Mach das Licht an", "Ja und mach auch das Licht im Flur an bitte jetzt sofort",
     "Nudeln", "egal", "ohne Namen", "Erinnere mich morgen an den Müll", "Wie spät ist es?",
     "In -5 Minuten.", "In − 5 Minuten.", "Frag mich in -1000 Stunden nochmal.",
+    "In einer halben Stunde das Licht ausschalten."
 ])
 def test_non_replies_are_not_claimed(text):
     assert classify_proposal_reply(text) is None
