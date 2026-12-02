@@ -116,10 +116,12 @@ def _surface_words(text: str) -> tuple[tuple[str, ...], set[int]]:
     words: list[str] = []
     quoted: set[int] = set()
     closing_quote = ""
+    quote_start = 0
     for token in cleaned.split():
         if not closing_quote:
             closing_quote = _QUOTE_ENDS.get(token[0], "")
             if closing_quote:
+                quote_start = len(words)
                 token = token[1:]
         if closing_quote:
             word = token.removesuffix(closing_quote)
@@ -127,6 +129,8 @@ def _surface_words(text: str) -> tuple[tuple[str, ...], set[int]]:
                 quoted.add(len(words))
                 words.append(word)
             if token.endswith(closing_quote):
+                if len(words) == quote_start:
+                    return (), set()
                 closing_quote = ""
         else:
             word = token.strip(" \"'„“")

@@ -159,6 +159,8 @@ def test_media_alias_keeps_structure_words_inside_quoted_titles(title, expected_
     [
         "Merke dir als meinen Lieblings Sender",
         'Merke dir "" als meinen Lieblings Sender',
+        'Merke dir "" auf Studio als meinen Lieblings Sender',
+        "Merke dir » « auf Studio als meinen Lieblings Sender",
         "Merke dir Radio Bob auf als meinen Lieblings Sender",
         'Merke dir "Queen" auf als meinen Lieblings Künstler',
     ],
