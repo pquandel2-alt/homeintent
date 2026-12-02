@@ -71,6 +71,7 @@ _IGNORE = frozenset({
 _LATER = frozenset({
     "spaeter", "nicht jetzt", "erinnere mich spaeter", "spaeter bitte",
     "bitte spaeter", "frag mich spaeter", "jetzt nicht",
+    "nein spaeter", "nein bitte spaeter", "nein spaeter bitte",
 })
 _LATER_MINUTES_RE = re.compile(
     r"^(?:(?:nein|nicht jetzt|jetzt nicht)\s+)?(?:erinnere\s+mich|frag\s+mich|sag\s+es\s+mir)?\s*(?:bitte\s+)?"

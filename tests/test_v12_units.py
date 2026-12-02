@@ -60,6 +60,9 @@ from homeintent.proactive_model import AutoOperator
     ("Nein", ProposalChoice.REJECT, None), ("nee", ProposalChoice.REJECT, None),
     ("Lieber nicht.", ProposalChoice.REJECT, None), ("Ignorieren", ProposalChoice.IGNORE, None),
     ("Später", ProposalChoice.LATER, 30), ("nicht jetzt", ProposalChoice.LATER, 30),
+    ("Nein, später.", ProposalChoice.LATER, 30),
+    ("Nein, bitte später.", ProposalChoice.LATER, 30),
+    ("Nein, später bitte.", ProposalChoice.LATER, 30),
     ("Erinnere mich in 20 Minuten.", ProposalChoice.LATER, 20),
     ("erinnere mich in zwanzig minuten", ProposalChoice.LATER, 20),
     ("In einer Stunde", ProposalChoice.LATER, 60),
@@ -97,6 +100,7 @@ def test_reply_classification(text, choice, minutes):
     "In einer Viertelstunde das Licht ausschalten.",
     "In anderthalb Stunden das Licht ausschalten.",
     "Nein, in 20 Minuten das Licht ausschalten.",
+    "Nein, später das Licht ausschalten.",
     "Nicht jetzt, in 20 Minuten das Licht ausschalten.",
     "Erinnere mich bitte in einer halben Stunde an den Müll.",
 ])
