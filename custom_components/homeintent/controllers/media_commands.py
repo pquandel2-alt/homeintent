@@ -448,10 +448,18 @@ class MediaCommandSupport:
             None,
         )
         if pending.stage == "player":
+            candidates = [entity for entity in entities if entity.entity_id in pending.player_ids]
+            if not candidates:
+                self._runtime.dialog_manager.cancel(user_input.conversation_id, task.task_id)
+                return self._answer(
+                    user_input,
+                    response,
+                    "Keiner der angebotenen Lautsprecher ist noch verfügbar. "
+                    "Bitte nenne Sender und Ziel erneut.",
+                )
             matches = [
-                entity for entity in entities
-                if entity.entity_id in pending.player_ids
-                and (named_ids or place is not None)
+                entity for entity in candidates
+                if (named_ids or place is not None)
                 and (not named_ids or entity.entity_id in named_ids)
                 and (place is None or place.contains(entity))
             ]

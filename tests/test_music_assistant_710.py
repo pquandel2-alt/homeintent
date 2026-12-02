@@ -1483,3 +1483,31 @@ def test_media_type_dialog_expires_when_original_player_disappears(monkeypatch):
 
     house.entities.append(player)
     assert not house.say("Den Sender").calls
+
+
+def test_player_clarification_closes_when_all_offered_players_disappear(monkeypatch):
+    from _testhaus import HouseConversation
+
+    player = _player()
+    other = replace(
+        _player("media_player.kueche", area="Küche"),
+        area_id="kitchen", friendly_name="Küchenbox",
+    )
+    house = HouseConversation(monkeypatch, entities=[player, other])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    assert "Welches Gerät" in house.say("Spiele den Sender Energy").speech
+    replacement = replace(other, entity_id="media_player.neue_kuechenbox")
+    house.entities[:] = [replacement]
+    missing = house.say("Spiel es in der Küche")
+
+    assert not missing.calls
+    assert "angebotenen Lautsprecher" in missing.speech
+    assert "erneut" in missing.speech
+
+    house.entities[:] = [player, other]
+    assert not house.say("Im Wohnzimmer").calls
