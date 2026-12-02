@@ -193,11 +193,13 @@ def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
     alias = " ".join(alias_words)
     if not (2 <= len(alias) <= 80) or normalize_for_compare(item) == normalize_for_compare(alias):
         return None
-    item_head = normalize_for_compare(item_words[0])
-    item_type = next(
-        (candidate for candidate, prefixes in _TYPE_PREFIXES.items() if item_head in prefixes),
-        None,
-    )
+    item_type = None
+    if start not in quoted:
+        item_head = normalize_for_compare(item_words[0])
+        item_type = next(
+            (candidate for candidate, prefixes in _TYPE_PREFIXES.items() if item_head in prefixes),
+            None,
+        )
     alias_types = _media_types_in(alias_words)
     if len(alias_types) > 1:
         return None

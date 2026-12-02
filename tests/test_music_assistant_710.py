@@ -1297,3 +1297,13 @@ def test_new_transport_command_replaces_open_media_type_dialog(monkeypatch):
     stopped = house.say("Pausiere das Radio im Wohnzimmer.")
 
     assert stopped.calls[-1][:2] == ("media_player", "media_pause")
+
+
+@pytest.mark.parametrize("title", ['"Radio Gaga"', "„Radio Gaga“"])
+def test_media_alias_does_not_infer_type_from_quoted_title(title):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f"Merke dir {title} als meinen Lieblings Titel"
+    ) == MediaAliasRequest("create", "Lieblings Titel", "Radio Gaga", "track")
+    assert parse_media_alias_request(f"Merke dir {title} als meinen Favoriten") is None
