@@ -9,6 +9,8 @@ import time
 from dataclasses import replace
 from datetime import timedelta
 
+import pytest
+
 from v12_harness import (
     NOW,
     build_world,
@@ -86,7 +88,8 @@ def test_restart_restores_pending_proposal_without_any_action(tmp_path):
     asyncio.run(after())
 
 
-def test_restart_preserves_proposal_snooze_deadline(tmp_path):
+@pytest.mark.parametrize("downtime_minutes", [5, 16], ids=["before-deadline", "after-deadline"])
+def test_restart_preserves_proposal_snooze_deadline(tmp_path, downtime_minutes):
     world = _world(tmp_path)
 
     async def scenario():
@@ -97,19 +100,25 @@ def test_restart_preserves_proposal_snooze_deadline(tmp_path):
         )
         assert reply is not None and "15 Minuten" in reply.speech
         deadline = world.ports.clock + timedelta(minutes=15)
-        await world.ports.advance(timedelta(minutes=5))
-
         restarted = _restart(tmp_path, world)
+        restarted.ports.clock += timedelta(minutes=downtime_minutes)
         assert await restarted.engine.async_restore() == 1
         situation = restarted.engine.situations.get("entry_left_open:cover.garage")
         assert situation is not None and situation.state is SituationState.SNOOZED
         assert situation.snooze_until == deadline
 
-        await restarted.ports.advance(timedelta(minutes=9))
         assert restarted.ports.delivered == []
-        await restarted.ports.advance(timedelta(minutes=1))
+        remaining = deadline - restarted.ports.clock
+        if remaining > timedelta(0):
+            await restarted.ports.advance(remaining - timedelta(seconds=1))
+            assert restarted.ports.delivered == []
+            await restarted.ports.advance(timedelta(seconds=1))
+        else:
+            await restarted.ports.advance(timedelta(0))
         assert len(restarted.ports.delivered) == 1
         assert restarted.ports.delivered[0].text == "Die Garage ist noch offen. Soll ich sie schließen?"
+        await restarted.ports.advance(timedelta(minutes=1))
+        assert len(restarted.ports.delivered) == 1
         assert restarted.sink.device_calls == []
 
     asyncio.run(scenario())
