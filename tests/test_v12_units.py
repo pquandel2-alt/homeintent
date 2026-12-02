@@ -113,6 +113,7 @@ def test_reply_classification(text, choice, minutes):
     "In –5 Minuten.", "In — 5 Minuten.", "In －５ Minuten.",
     "In ²5 Minuten.", "In 5² Minuten.", "In ½5 Stunden.",
     "In ,5 Stunden.", "In .5 Stunden.", "In ٫٥ Stunden.",
+    "In 5% Minuten.", "In 2 ％ h.", "In ٥٪min.",
     "In fünfmin.", "Schalte in 15min das Licht aus.",
     "Schalte in 2h das Licht aus.", "In -2h.", "In 1,5h.",
     "In einer halben Stunde das Licht ausschalten."
