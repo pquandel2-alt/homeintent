@@ -210,6 +210,22 @@ def test_media_alias_requires_a_title_and_complete_instance_scope(text):
     assert parse_media_alias_request(text) is None
 
 
+@pytest.mark.parametrize("include_player", [False, True])
+def test_media_alias_instance_ignores_non_player_entities(include_player):
+    from homeintent.music_aliases import MediaAliasRequest, resolve_music_assistant_instance
+
+    player = _player()
+    sensor = replace(player, entity_id="sensor.ma", domain="sensor", config_entry_id="other-entry")
+    entities = [sensor, player] if include_player else [sensor]
+    request = MediaAliasRequest("create", "Lieblings Sender", "Radio Bob", "radio", player.friendly_name)
+
+    result = resolve_music_assistant_instance(request, entities, satellite_area_id=None)
+
+    assert result.config_entry_id == (player.config_entry_id if include_player else None)
+    assert result.player_entity_id == (player.entity_id if include_player else None)
+    assert not result.candidates
+
+
 def test_media_alias_recognizes_instance_after_a_quoted_single_word_title():
     from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
 

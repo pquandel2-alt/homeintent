@@ -245,7 +245,7 @@ def _ma_candidates(entities: Sequence[EntitySnapshot]) -> tuple[MusicAssistantIn
             str(entity.config_entry_id),
         )
         for entity in entities
-        if entity.integration == DOMAIN and entity.config_entry_id
+        if entity.domain == "media_player" and entity.integration == DOMAIN and entity.config_entry_id
     )
 
 
