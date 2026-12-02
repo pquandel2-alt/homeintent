@@ -78,8 +78,8 @@ _LATER_MINUTES_RE = re.compile(
     r"^(?:(?:nein|nicht jetzt|jetzt nicht)\s+)?(?:erinnere\s+mich|frag\s+mich|sag\s+es\s+mir)?\s*(?:bitte\s+)?"
     r"in\s+(?:(?P<fraction>einer halben stunde|einer viertelstunde|anderthalb stunden|eineinhalb stunden)|"
     r"(?P<n>\d+|einer|eins|zwei|drei|vier|fuenf|sechs|sieben|acht|neun|zehn|elf|zwoelf|"
-    r"fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)\s+"
-    r"(?P<unit>minute|minuten|stunde|stunden))(?:\s+nochmal|\s+noch\s+einmal|\s+erneut)?(?:\s+bitte)?$"
+    r"fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)(?:\s+|(?<=\d))"
+    r"(?P<unit>minute|minuten|min|stunde|stunden|std))(?:\s+nochmal|\s+noch\s+einmal|\s+erneut)?(?:\s+bitte)?$"
 )
 _FRACTION_MINUTES = {
     "einer halben stunde": 30,
@@ -132,7 +132,7 @@ def classify_proposal_reply(text: str) -> ProposalReply | None:
         if fraction:
             return ProposalReply(ProposalChoice.LATER, timedelta(minutes=_FRACTION_MINUTES[fraction]))
         raw = match.group("n")
-        unit = timedelta(hours=1) if match.group("unit").startswith("stunde") else timedelta(minutes=1)
+        unit = timedelta(hours=1) if match.group("unit") in {"stunde", "stunden", "std"} else timedelta(minutes=1)
         if raw.isdecimal():
             if not raw.isascii():
                 raw = "".join(str(decimal(digit)) for digit in raw)
