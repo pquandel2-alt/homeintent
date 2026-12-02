@@ -76,7 +76,8 @@ _LATER = frozenset({
 _LATER_MINUTES_RE = re.compile(
     r"^(?:(?:nein|nicht jetzt|jetzt nicht)\s+)?(?:erinnere\s+mich|frag\s+mich|sag\s+es\s+mir)?\s*(?:bitte\s+)?"
     r"in\s+(?:(?P<fraction>einer halben stunde|einer viertelstunde|anderthalb stunden|eineinhalb stunden)|"
-    r"(?P<n>\d+|einer|eins|zwei|drei|fuenf|zehn|fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)\s+"
+    r"(?P<n>\d+|einer|eins|zwei|drei|vier|fuenf|sechs|sieben|acht|neun|zehn|elf|zwoelf|"
+    r"fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)\s+"
     r"(?P<unit>minute|minuten|stunde|stunden))(?:\s+nochmal|\s+noch\s+einmal|\s+erneut)?(?:\s+bitte)?$"
 )
 _FRACTION_MINUTES = {
@@ -86,7 +87,8 @@ _FRACTION_MINUTES = {
     "eineinhalb stunden": 90,
 }
 _NUMBER_WORDS = {
-    "einer": 1, "eins": 1, "zwei": 2, "drei": 3, "fuenf": 5, "zehn": 10,
+    "einer": 1, "eins": 1, "zwei": 2, "drei": 3, "vier": 4, "fuenf": 5,
+    "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwoelf": 12,
     "fuenfzehn": 15, "zwanzig": 20, "dreissig": 30, "vierzig": 40,
     "fuenfzig": 50, "sechzig": 60,
 }
