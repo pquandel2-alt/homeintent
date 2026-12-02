@@ -1427,3 +1427,31 @@ def test_media_type_reply_does_not_ignore_an_unoffered_type(monkeypatch, reply):
     else:
         assert not second.calls
         assert "Medientyp" in second.speech
+
+
+@pytest.mark.parametrize("changes_instance", [False, True])
+def test_media_type_reply_keeps_original_music_assistant_instance(monkeypatch, changes_instance):
+    from _testhaus import HouseConversation
+
+    player = _player()
+    house = HouseConversation(monkeypatch, entities=[player])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        tracks=[{"name": "Energy", "uri": "library://track/energy"}],
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    first = house.say("Spiele Energy im Wohnzimmer")
+    assert "Welche meinst du?" in first.speech
+    if changes_instance:
+        house.entities[0] = replace(player, config_entry_id="other-instance")
+
+    second = house.say("Den Sender")
+    if changes_instance:
+        assert not second.calls
+        assert "Music-Assistant-Instanz" in second.speech
+    else:
+        assert second.calls[0][2]["config_entry_id"] == player.config_entry_id
+        assert second.calls[-1][:2] == ("music_assistant", "play_media")
+        assert second.calls[-1][2]["media_id"] == "library://radio/energy"

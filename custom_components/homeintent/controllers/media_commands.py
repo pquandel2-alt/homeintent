@@ -496,6 +496,13 @@ class MediaCommandSupport:
                 user_input, response,
                 "Der ausgewählte Lautsprecher ist gerade nicht verfügbar.",
             )
+        if pending.stage == "media_type" and chosen.config_entry_id != pending.config_entry_id:
+            return self._answer(
+                user_input,
+                response,
+                "Der Lautsprecher gehört inzwischen zu einer anderen Music-Assistant-Instanz. "
+                "Bitte nenne Sender und Ziel erneut.",
+            )
         resolved = await async_resolve_music_assistant(
             self.hass,
             request,

@@ -153,6 +153,7 @@ class PendingMusicAssistant:
     player_ids: tuple[str, ...] = ()
     player_id: str | None = None
     media_types: tuple[str, ...] = ()
+    config_entry_id: str | None = None
 
 
 def _available(hass: HomeAssistant, service: str) -> bool:
@@ -504,6 +505,7 @@ async def async_resolve_music_assistant(
                 request,
                 player_id=player.entity_id,
                 media_types=media_types,
+                config_entry_id=player.config_entry_id,
             ),
         )
 
