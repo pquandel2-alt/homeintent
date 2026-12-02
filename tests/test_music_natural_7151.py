@@ -400,3 +400,23 @@ def test_radio_does_not_replace_an_unavailable_namesake(monkeypatch, unavailable
     assert "nicht verfügbar" in unavailable.speech
     assert available.calls[-1][:2] == ("music_assistant", "play_media")
     assert available.calls[-1][2]["entity_id"] == kitchen.entity_id
+
+
+@pytest.mark.parametrize("source", ["den Sender N-JOY", "Radio N-JOY"])
+def test_radio_player_clarification_keeps_sender_punctuation(monkeypatch, source):
+    player = _studio_player()
+    house = HouseConversation(monkeypatch, entities=[player])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "N-JOY", "uri": "library://radio/njoy"}]
+    )
+
+    first = house.say(f"Spiele {source}")
+    selected = house.say("Spiel es im Polraum")
+
+    assert "Welches Gerät" in first.speech
+    assert not first.calls
+    assert selected.calls[-1][:2] == ("music_assistant", "play_media")
+    assert selected.calls[-1][2]["media_id"] == "library://radio/njoy"
+    assert selected.calls[-1][2]["entity_id"] == player.entity_id

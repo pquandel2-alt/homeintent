@@ -658,7 +658,7 @@ def merge_media_continuation(
     if fresh is not None and fresh.op != pending.op:
         return None
 
-    source_words = pending.source_words
+    source_request = pending
     media_type = pending.media_type
     library_only = pending.library_only
     explicit = set(pending.explicit_fields)
@@ -668,7 +668,7 @@ def merge_media_continuation(
             and fresh.source_words
             and not set(fresh.source_words) <= _CONTINUATION_PRONOUNS
         ):
-            source_words = fresh.source_words
+            source_request = fresh
             explicit.add("source_words")
         if "media_type" in fresh.explicit_fields:
             media_type = fresh.media_type
@@ -681,8 +681,12 @@ def merge_media_continuation(
         enqueue = queue_mode
         explicit.add("enqueue")
 
+    source_words = source_request.source_words
+    source_positions = frozenset()
     if pending.op == "play" and source_words:
-        merged_text = f"Spiel {' '.join(source_words)} {text}".strip()
+        source_name = media_source_as_said(source_request)
+        merged_text = f"Spiel {source_name} {text}".strip()
+        source_positions = frozenset(range(1, len(source_words) + 1))
     else:
         merged_text = text
     return MediaRequest(
@@ -694,6 +698,7 @@ def merge_media_continuation(
         library_only,
         enqueue,
         frozenset(explicit),
+        source_positions=source_positions,
     )
 
 
@@ -1052,6 +1057,24 @@ def resolve_media(
         )
     listed = f" Zum Beispiel: {_listed(sources[:4])}." if sources else ""
     return MediaResolution(None, f"Was soll {name} spielen?{listed}", question=True)
+
+
+def media_source_as_said(request: MediaRequest, *, skip_words: int = 0) -> str:
+    """Recover the recognized source spelling from its original token span."""
+    from .nlu.language_frontend import tokenize_language
+
+    words = request.source_words[skip_words:]
+    if request.source_positions:
+        positions = sorted(request.source_positions)[skip_words:]
+        tokens = [token for token in tokenize_language(request.text) if token.is_word or token.is_number]
+        if (
+            positions
+            and 0 <= positions[0] <= positions[-1] < len(tokens)
+            and positions[-1] - positions[0] + 1 == len(positions)
+            and tuple(tokens[index].canonical for index in positions) == words
+        ):
+            return request.text[tokens[positions[0]].start:tokens[positions[-1]].end]
+    return _as_said(request.text, words)
 
 
 def _as_said(text: str, words: Sequence[str]) -> str:
