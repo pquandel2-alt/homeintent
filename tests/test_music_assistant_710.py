@@ -1310,3 +1310,28 @@ def test_radio_search_does_not_choose_from_a_full_result_list(radio_count, track
         assert result.plan is not None
         assert result.plan.data["media_id"] == "library://radio/bob"
     assert hass.services.async_call.await_count == 1
+
+
+@pytest.mark.parametrize(
+    ("source", "expected_queries"),
+    [
+        ("den Sender N-JOY", ["N-JOY"]),
+        ("Radio N-JOY", ["Radio N-JOY", "N-JOY"]),
+    ],
+)
+def test_radio_search_preserves_punctuation_inside_the_sender_name(source, expected_queries):
+    hass = _hass()
+
+    async def exact_search(_domain, _service, data, **_kwargs):
+        if data["name"] == "N-JOY":
+            return _response(radio=[{"name": "N-JOY", "uri": "library://radio/njoy"}])
+        return _response()
+
+    hass.services.async_call.side_effect = exact_search
+    request = parse_media_request(f"Spiele {source} im Wohnzimmer.", [_player()])
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None and result.plan is not None
+    assert result.plan.data["media_id"] == "library://radio/njoy"
+    assert [call.args[2]["name"] for call in hass.services.async_call.await_args_list] == expected_queries

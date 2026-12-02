@@ -28,6 +28,7 @@ from .media import (
     named_playback_players,
     resolve_media_player,
 )
+from .nlu.language_frontend import tokenize_language
 from .service_call import ServiceCallPlan
 
 _LOGGER = logging.getLogger(__name__)
@@ -248,10 +249,19 @@ def _valid_search_response(response: object) -> bool:
     )
 
 
-def _query_as_said(request: MediaRequest) -> str:
-    if request.text:
-        return _as_said(request.text, request.source_words)
-    return " ".join(request.source_words)
+def _query_as_said(request: MediaRequest, *, skip_words: int = 0) -> str:
+    words = request.source_words[skip_words:]
+    if request.source_positions:
+        positions = sorted(request.source_positions)[skip_words:]
+        tokens = [token for token in tokenize_language(request.text) if token.is_word or token.is_number]
+        if (
+            positions
+            and 0 <= positions[0] <= positions[-1] < len(tokens)
+            and positions[-1] - positions[0] + 1 == len(positions)
+            and tuple(tokens[index].canonical for index in positions) == words
+        ):
+            return request.text[tokens[positions[0]].start:tokens[positions[-1]].end]
+    return _as_said(request.text, words)
 
 
 def _spoken_list(values: Sequence[str]) -> str:
@@ -448,12 +458,7 @@ async def async_resolve_music_assistant(
             # a type prefix. Both searches are scoped to stations so an
             # identically named track cannot intercept the request.
             if radio_prefix and not items and searched.status == "ok":
-                fallback_words = request.source_words[1:]
-                fallback_query = (
-                    _as_said(request.text, fallback_words)
-                    if request.text
-                    else " ".join(fallback_words)
-                )
+                fallback_query = _query_as_said(request, skip_words=1)
                 searched = await async_search_exact_music_assistant(
                     hass,
                     config_entry_id=player.config_entry_id,
