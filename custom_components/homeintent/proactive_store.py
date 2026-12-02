@@ -85,7 +85,7 @@ class SituationStore:
         if not signal.active:
             if current is None or current.state in TERMINAL_SITUATION_STATES:
                 return current, False
-            resolved = replace(current, state=SituationState.RESOLVED, updated_at=now)
+            resolved = replace(current, state=SituationState.RESOLVED, updated_at=now, snooze_until=None)
             self._items[signal.dedupe_key] = resolved
             return resolved, True
         if current is not None and current.state not in TERMINAL_SITUATION_STATES:

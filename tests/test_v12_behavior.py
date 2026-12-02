@@ -677,6 +677,9 @@ def test_snooze_rechecks_live_state_and_stays_silent_when_resolved(tmp_path):
         assert reply is not None and "20 Minuten" in reply.speech
         await world.ports.advance(timedelta(minutes=10))
         await world.change("cover.garage", "closed")
+        situation = world.engine.situations.get("entry_left_open:cover.garage")
+        assert situation is not None and situation.state is SituationState.RESOLVED
+        assert situation.snooze_until is None
         await world.ports.advance(timedelta(minutes=10))
         assert len(world.ports.delivered) == 1
         assert world.sink.device_calls == []
