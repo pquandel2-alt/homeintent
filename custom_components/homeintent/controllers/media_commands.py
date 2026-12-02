@@ -462,6 +462,16 @@ class MediaCommandSupport:
                     user_input, response,
                     f"{availability} Bitte nenne Sender und Ziel erneut.",
                 )
+            if any(
+                entity.config_entry_id != player_options[entity.entity_id]
+                for entity in candidates
+            ):
+                self._runtime.dialog_manager.cancel(user_input.conversation_id, task.task_id)
+                return self._answer(
+                    user_input, response,
+                    "Ein angebotener Lautsprecher gehört inzwischen zu einer anderen "
+                    "Music-Assistant-Instanz. Bitte nenne Sender und Ziel erneut.",
+                )
             selection_pool = entities if named_ids else candidates
             if not named_ids and place is not None:
                 # A room-only reply retains the name from the original command.

@@ -1530,8 +1530,8 @@ def test_player_clarification_closes_when_all_offered_players_disappear(monkeypa
     assert not house.say("Im Wohnzimmer").calls
 
 
-@pytest.mark.parametrize("removes_player", [False, True])
-def test_player_clarification_does_not_choose_a_surviving_namesake(monkeypatch, removes_player):
+@pytest.mark.parametrize("change", ["none", "removed", "instance"])
+def test_player_clarification_does_not_choose_a_surviving_namesake(monkeypatch, change):
     from _testhaus import HouseConversation
 
     living = replace(_player(), friendly_name="Nord-Box")
@@ -1547,14 +1547,17 @@ def test_player_clarification_does_not_choose_a_surviving_namesake(monkeypatch, 
     )
 
     assert "Welches Gerät" in house.say("Spiele den Sender Energy auf Nord Box").speech
-    if removes_player:
+    if change == "removed":
         house.entities.remove(living)
+    elif change == "instance":
+        house.entities[0] = replace(living, config_entry_id="other-instance")
 
-    ambiguous = house.say("Auf Nord Box")
+    reply = "In der Küche" if change == "instance" else "Auf Nord Box"
+    ambiguous = house.say(reply)
     assert not ambiguous.calls
-    if removes_player:
+    if change != "none":
         assert "erneut" in ambiguous.speech
-        house.entities.append(living)
+        house.entities[:] = [living, kitchen]
         assert not house.say("In der Küche").calls
     else:
         selected = house.say("In der Küche")
