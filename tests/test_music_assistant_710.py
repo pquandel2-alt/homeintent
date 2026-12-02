@@ -138,6 +138,9 @@ def test_media_alias_parser_does_not_claim_named_procedures():
     [
         ('"Musik als Medizin"', "Musik als Medizin"),
         ("„Musik live im Studio“", "Musik live im Studio"),
+        ("“Musik als Medizin”", "Musik als Medizin"),
+        ("»Musik als Medizin«", "Musik als Medizin"),
+        ("«Musik als Medizin»", "Musik als Medizin"),
     ],
 )
 def test_media_alias_keeps_structure_words_inside_quoted_titles(title, expected_title):

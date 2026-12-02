@@ -107,6 +107,8 @@ _TYPE_PREFIXES = {
 }
 _POSSESSIVES = frozenset({"mein", "meine", "meinen"})
 
+_QUOTE_ENDS = {'"': '"', "„": "“", "“": "”", "»": "«", "«": "»"}
+
 
 def _surface_words(text: str) -> tuple[tuple[str, ...], set[int]]:
     """Keep quoted words available for literal names but mark their positions."""
@@ -115,9 +117,10 @@ def _surface_words(text: str) -> tuple[tuple[str, ...], set[int]]:
     quoted: set[int] = set()
     closing_quote = ""
     for token in cleaned.split():
-        if not closing_quote and token[0] in {'"', "„"}:
-            closing_quote = '"' if token[0] == '"' else "“"
-            token = token[1:]
+        if not closing_quote:
+            closing_quote = _QUOTE_ENDS.get(token[0], "")
+            if closing_quote:
+                token = token[1:]
         if closing_quote:
             word = token.removesuffix(closing_quote)
             if word:
