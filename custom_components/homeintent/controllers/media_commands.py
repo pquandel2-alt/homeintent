@@ -448,7 +448,7 @@ class MediaCommandSupport:
         }
         place = next(
             (field.place for field in fields
-             if field.place is not None and field.place.kind is PlaceKind.AREA),
+             if field.place is not None and field.place.kind in {PlaceKind.AREA, PlaceKind.FLOOR}),
             None,
         )
         if pending.stage == "player":
