@@ -1562,8 +1562,9 @@ def test_player_clarification_does_not_choose_a_surviving_namesake(monkeypatch, 
         assert selected.calls[-1][2]["entity_id"] == kitchen.entity_id
 
 
+@pytest.mark.parametrize("reply", ["Auf Nord Box in der Küche", "In der Küche"])
 @pytest.mark.parametrize("new_player_area", ["kitchen", "study"])
-def test_player_clarification_accounts_for_a_new_namesake(monkeypatch, new_player_area):
+def test_player_clarification_accounts_for_a_new_namesake(monkeypatch, new_player_area, reply):
     from _testhaus import HouseConversation
 
     living = replace(_player(), friendly_name="Nord-Box")
@@ -1583,7 +1584,7 @@ def test_player_clarification_accounts_for_a_new_namesake(monkeypatch, new_playe
         kitchen, entity_id="media_player.neu", area_id=new_player_area,
         area_name="Küche" if new_player_area == "kitchen" else "Arbeitszimmer",
     ))
-    selected = house.say("Auf Nord Box in der Küche")
+    selected = house.say(reply)
 
     if new_player_area == "kitchen":
         assert "nicht eindeutig" in selected.speech

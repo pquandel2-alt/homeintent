@@ -19,6 +19,7 @@ from ..media import (
     PendingMediaCommand,
     claims_other_target,
     merge_media_continuation,
+    named_playback_players,
     parse_media_request,
     resolve_media,
 )
@@ -461,10 +462,17 @@ class MediaCommandSupport:
                     user_input, response,
                     f"{availability} Bitte nenne Sender und Ziel erneut.",
                 )
-            # Resolve spoken names against the current registry so a new
-            # namesake cannot silently narrow to an originally offered device.
+            selection_pool = entities if named_ids else candidates
+            if not named_ids and place is not None:
+                # A room-only reply retains the name from the original command.
+                selection_pool = candidates + [
+                    entity for entity in named_playback_players(
+                        pending.request, [item for item in entities if item.domain == "media_player"]
+                    )
+                    if entity.entity_id not in player_options
+                ]
             matches = [
-                entity for entity in (entities if named_ids else candidates)
+                entity for entity in selection_pool
                 if entity.domain == "media_player"
                 and (named_ids or place is not None)
                 and (not named_ids or entity.entity_id in named_ids)
