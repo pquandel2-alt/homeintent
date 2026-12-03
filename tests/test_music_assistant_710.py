@@ -898,7 +898,14 @@ def test_owned_media_alias_lookup_respects_spoken_type(
     assert result == {None: None, "album": album, "radio": radio}[expected_type]
 
 
-def test_media_alias_no_confirmation_no_write(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("title", "utterance"),
+    [
+        ("Radio Bob", "Merke dir Radio Bob als meinen Rocksender."),
+        ("Bob", 'Merke dir "Bob" als meinen Feierabend Sender.'),
+    ],
+)
+def test_media_alias_no_confirmation_no_write(monkeypatch, tmp_path, title, utterance):
     from _testhaus import HouseConversation
 
     house = HouseConversation(monkeypatch, entities=[_player()])
@@ -906,13 +913,16 @@ def test_media_alias_no_confirmation_no_write(monkeypatch, tmp_path):
     house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
     house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
     house.entity.hass.services.async_call.return_value = _response(
-        radio=[{"name": "Radio Bob", "uri": "library://radio/42"}]
+        radio=[{"name": title, "uri": "library://radio/42"}]
     )
 
-    house.say("Merke dir Radio Bob als meinen Rocksender.")
+    preview = house.say(utterance)
+    assert "Soll ich" in preview.speech
     rejected = house.say("Nein")
 
     assert "nichts geändert" in rejected.speech
+    assert not rejected.calls
+    assert not house.say("Ja").calls
     assert not (tmp_path / ".storage/homeintent_music_aliases.json").exists()
 
 
