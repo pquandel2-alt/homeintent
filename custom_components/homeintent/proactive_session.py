@@ -121,7 +121,7 @@ def classify_proposal_reply(text: str) -> ProposalReply | None:
     match = _LATER_MINUTES_RE.fullmatch(normalized)
     if match is not None:
         compact = "".join(text.split())
-        if re.search(r"(?:[-−–—－﹣][+＋﹢]*|[+＋﹢]{2})\d|\d[%٪％]", compact):
+        if re.search(r"(?:[-−–—－﹣][+＋﹢]*|[+＋﹢]{2}|[%٪％])\d|\d[%٪％]", compact):
             return None
         # Ignore punctuation, but never silently remove part of a number.
         if re.search(r"[.,٫]\d", text) or any(
