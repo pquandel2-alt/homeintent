@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import gc
+import json
 from dataclasses import replace
 from pathlib import Path
+import subprocess
 import sys
 import weakref
+
+import pytest
 
 import _ha_stub
 
@@ -20,6 +24,7 @@ from homeintent.nlu.self_correction import (  # noqa: E402
 from homeintent.nlu.target_resolution import name_index  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import benchmark_v6_baseline as benchmark  # noqa: E402
 from benchmark_v6_baseline import (  # noqa: E402
     MAX_COORDINATION_REGRESSION_RATIO,
     Stats,
@@ -67,6 +72,92 @@ def test_relative_gate_rejects_even_a_sevenfold_regression():
         ratio > MAX_COORDINATION_REGRESSION_RATIO
         for ratio in coordination_regression_ratios(regressed).values()
     )
+
+
+def test_discourse_benchmark_rejects_missing_followup_without_warmup(monkeypatch):
+    engine = benchmark.NluEngine()
+    entities = benchmark.generate_entities(20)
+    monkeypatch.setattr(benchmark, "WARMUP_ITERATIONS", 0)
+    monkeypatch.setattr(benchmark, "ITERATIONS", 1)
+    monkeypatch.setattr(engine, "match_query_followup", lambda *args: None)
+
+    with pytest.raises(RuntimeError, match="discourse benchmark follow-up did not compile"):
+        benchmark.benchmark_discourse_followup(engine, entities, 20)
+
+
+def test_benchmark_cli_reports_both_budget_failures_without_corrupting_json():
+    script = Path(__file__).resolve().parents[1] / "scripts" / "benchmark_v6_baseline.py"
+    result = subprocess.run(
+        [
+            sys.executable, str(script), "--pipeline", "understand",
+            "--scales", "20", "--iterations", "2", "--warmup", "0", "--json",
+            "--max-p95-ms", "0", "--max-coordination-ratio", "0",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+    assert result.returncode == 1, result.stderr
+    report = json.loads(result.stdout)
+    assert report["coordination_ratios"]["multi_clause_command"] > 0
+    assert "light_on (n=20): p95 " in result.stderr
+    assert "exceeds 0 ms" in result.stderr
+    assert "multi_clause_command (n=20): coordination ratio " in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("option", "value"),
+    [("--max-p95-ms", "nan"), ("--max-coordination-ratio", "inf"), ("--max-p95-ms", "-1")],
+)
+def test_benchmark_cli_rejects_invalid_budgets(option, value):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "benchmark_v6_baseline.py"
+    result = subprocess.run(
+        [sys.executable, str(script), option, value],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 2, result.stderr
+    assert option in result.stderr
+    assert "budget must be finite and non-negative" in result.stderr
+    assert not result.stdout
+
+
+@pytest.mark.parametrize("value", [",", "20,", "0", "-1"])
+def test_benchmark_cli_rejects_empty_or_nonpositive_scales(value):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "benchmark_v6_baseline.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--scales", value],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 2, result.stderr
+    assert "--scales" in result.stderr
+    assert "scales must be comma-separated positive integers" in result.stderr
+    assert not result.stdout
+
+
+@pytest.mark.parametrize(
+    ("option", "value", "message"),
+    [
+        ("--iterations", "0", "must be positive"),
+        ("--iterations", "-1", "must be positive"),
+        ("--warmup", "-1", "must be non-negative"),
+    ],
+)
+def test_benchmark_cli_rejects_invalid_iteration_counts(option, value, message):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "benchmark_v6_baseline.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--scales", "20", "--iterations", "2", option, value],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 2, result.stderr
+    assert f"{option} {message}" in result.stderr
+    assert not result.stdout
 
 
 def test_registry_name_cache_is_bounded_structural_and_retains_no_snapshots():

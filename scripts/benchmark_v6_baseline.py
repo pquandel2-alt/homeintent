@@ -29,6 +29,7 @@ import sys
 import time
 import argparse
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -432,12 +433,15 @@ def benchmark_discourse_followup(
         pending_clarification=None,
         discourse=discourse,
     )
-    run = lambda: engine.match_query_followup(
-        "Welche davon sind oben?", entities, context, world_model
-    )
-    for _ in range(WARMUP_ITERATIONS):
-        if run() is None:
+
+    def run() -> None:
+        if engine.match_query_followup(
+            "Welche davon sind oben?", entities, context, world_model
+        ) is None:
             raise RuntimeError("discourse benchmark follow-up did not compile")
+
+    for _ in range(WARMUP_ITERATIONS):
+        run()
     durations = _time_call(run, ITERATIONS)
     durations.sort()
     return Stats(
@@ -473,9 +477,26 @@ def _print_stats(stats: Stats) -> None:
     )
 
 
+def _parse_budget(value: str) -> float:
+    budget = float(value)
+    if not math.isfinite(budget) or budget < 0:
+        raise argparse.ArgumentTypeError("budget must be finite and non-negative")
+    return budget
+
+
+def _parse_scales(value: str) -> list[int]:
+    try:
+        scales = [int(part) for part in value.split(",")]
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("scales must be comma-separated positive integers") from exc
+    if any(scale < 1 for scale in scales):
+        raise argparse.ArgumentTypeError("scales must be comma-separated positive integers")
+    return scales
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="HomeIntent latency benchmark")
-    parser.add_argument("--scales", default=",".join(map(str, SCALES)))
+    parser.add_argument("--scales", type=_parse_scales, default=",".join(map(str, SCALES)))
     parser.add_argument("--iterations", type=int, default=ITERATIONS)
     parser.add_argument("--warmup", type=int, default=WARMUP_ITERATIONS)
     parser.add_argument("--json", action="store_true", dest="as_json")
@@ -484,20 +505,24 @@ if __name__ == "__main__":
         help="Benchmark the legacy matcher or the canonical understanding boundary.",
     )
     parser.add_argument(
-        "--max-p95-ms", type=float, default=None,
+        "--max-p95-ms", type=_parse_budget, default=None,
         help="Exit non-zero if any steady-state p95 exceeds this device-specific budget.",
     )
     parser.add_argument(
-        "--max-coordination-ratio", type=float, default=None,
+        "--max-coordination-ratio", type=_parse_budget, default=None,
         help=(
             "Exit non-zero when a coordinated-write p95 exceeds this multiple "
             "of the slower light_on/light_off p95 on the same runner."
         ),
     )
     args = parser.parse_args()
-    SCALES[:] = [int(value) for value in args.scales.split(",") if value]
-    ITERATIONS = max(1, args.iterations)
-    WARMUP_ITERATIONS = max(0, args.warmup)
+    if args.iterations < 1:
+        parser.error("--iterations must be positive")
+    if args.warmup < 0:
+        parser.error("--warmup must be non-negative")
+    SCALES[:] = args.scales
+    ITERATIONS = args.iterations
+    WARMUP_ITERATIONS = args.warmup
     PIPELINE = args.pipeline
     construction_stats, results = run_all()
     coordination_ratios = coordination_regression_ratios(results)
@@ -517,18 +542,25 @@ if __name__ == "__main__":
             for stats in results:
                 if stats.scale == scale:
                     _print_stats(stats)
+    over_budget = False
     if args.max_p95_ms is not None:
-        p95_limit = float(args.max_p95_ms)
-        over_budget = tuple(
-            item
-            for item in results
-            if item.p95_ms
-            > V9_COMPLEX_P95_BUDGET_MS.get(item.label, p95_limit)
-        )
-        if over_budget:
-            raise SystemExit(1)
-    coordination_limit = args.max_coordination_ratio
-    if coordination_limit is not None:
-        limit = float(coordination_limit)
-        if any(ratio > limit for ratio in coordination_ratios.values()):
-            raise SystemExit(1)
+        for item in results:
+            limit = V9_COMPLEX_P95_BUDGET_MS.get(item.label, args.max_p95_ms)
+            if item.p95_ms > limit:
+                print(
+                    f"{item.label} (n={item.scale}): p95 {item.p95_ms:.4f} ms "
+                    f"exceeds {limit:g} ms",
+                    file=sys.stderr,
+                )
+                over_budget = True
+    if args.max_coordination_ratio is not None:
+        for label, ratio in coordination_ratios.items():
+            if ratio > args.max_coordination_ratio:
+                print(
+                    f"{label} (n={max(SCALES)}): coordination ratio {ratio:.4f} "
+                    f"exceeds {args.max_coordination_ratio:g}",
+                    file=sys.stderr,
+                )
+                over_budget = True
+    if over_budget:
+        raise SystemExit(1)
