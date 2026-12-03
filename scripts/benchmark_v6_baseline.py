@@ -433,12 +433,15 @@ def benchmark_discourse_followup(
         pending_clarification=None,
         discourse=discourse,
     )
-    run = lambda: engine.match_query_followup(
-        "Welche davon sind oben?", entities, context, world_model
-    )
-    for _ in range(WARMUP_ITERATIONS):
-        if run() is None:
+
+    def run() -> None:
+        if engine.match_query_followup(
+            "Welche davon sind oben?", entities, context, world_model
+        ) is None:
             raise RuntimeError("discourse benchmark follow-up did not compile")
+
+    for _ in range(WARMUP_ITERATIONS):
+        run()
     durations = _time_call(run, ITERATIONS)
     durations.sort()
     return Stats(

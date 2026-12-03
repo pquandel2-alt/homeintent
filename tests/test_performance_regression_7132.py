@@ -24,6 +24,7 @@ from homeintent.nlu.self_correction import (  # noqa: E402
 from homeintent.nlu.target_resolution import name_index  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import benchmark_v6_baseline as benchmark  # noqa: E402
 from benchmark_v6_baseline import (  # noqa: E402
     MAX_COORDINATION_REGRESSION_RATIO,
     Stats,
@@ -71,6 +72,17 @@ def test_relative_gate_rejects_even_a_sevenfold_regression():
         ratio > MAX_COORDINATION_REGRESSION_RATIO
         for ratio in coordination_regression_ratios(regressed).values()
     )
+
+
+def test_discourse_benchmark_rejects_missing_followup_without_warmup(monkeypatch):
+    engine = benchmark.NluEngine()
+    entities = benchmark.generate_entities(20)
+    monkeypatch.setattr(benchmark, "WARMUP_ITERATIONS", 0)
+    monkeypatch.setattr(benchmark, "ITERATIONS", 1)
+    monkeypatch.setattr(engine, "match_query_followup", lambda *args: None)
+
+    with pytest.raises(RuntimeError, match="discourse benchmark follow-up did not compile"):
+        benchmark.benchmark_discourse_followup(engine, entities, 20)
 
 
 def test_benchmark_cli_reports_both_budget_failures_without_corrupting_json():
