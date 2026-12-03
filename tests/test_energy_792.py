@@ -162,8 +162,10 @@ def test_current_power_does_not_answer_explicit_energy_units(question):
 @pytest.mark.parametrize("question", [
     "Was hat die Waschmaschine gerade verbraucht?",
     "Wie viel Strom hat meine Waschmaschine gerade verbraucht?",
+    "Wie viel Strom verbraucht die Waschmaschine gerade diese Woche?",
+    "Wie viel Strom verbraucht die Waschmaschine gerade heute?",
 ])
-def test_current_power_does_not_answer_completed_consumption(monkeypatch, tmp_path, question):
+def test_current_power_does_not_answer_energy_over_time(monkeypatch, tmp_path, question):
     from homeintent.energy_query import current_power_answer
 
     assert current_power_answer(question, house_entities()) is None

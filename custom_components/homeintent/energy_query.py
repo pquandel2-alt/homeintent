@@ -134,6 +134,10 @@ def current_power_answer(text: str, entities: Sequence[EntitySnapshot]) -> str |
     if present & _NOW_WORDS:
         if not (present & _LIVE_POWER_VERBS and present & {"wie", "wieviel", "was"}):
             return None
+        from .nlu.history_frame import period_key
+
+        if period_key(words) is not None:
+            return None
         device = {word for word in words if word not in _FILLER and word not in _NOW_WORDS
                   and word not in _LIVE_POWER_VERBS and word not in _LIVE_POWER_POSSESSIVES}
     else:
