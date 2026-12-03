@@ -29,6 +29,7 @@ import sys
 import time
 import argparse
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -473,6 +474,13 @@ def _print_stats(stats: Stats) -> None:
     )
 
 
+def _parse_budget(value: str) -> float:
+    budget = float(value)
+    if not math.isfinite(budget) or budget < 0:
+        raise argparse.ArgumentTypeError("budget must be finite and non-negative")
+    return budget
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="HomeIntent latency benchmark")
     parser.add_argument("--scales", default=",".join(map(str, SCALES)))
@@ -484,11 +492,11 @@ if __name__ == "__main__":
         help="Benchmark the legacy matcher or the canonical understanding boundary.",
     )
     parser.add_argument(
-        "--max-p95-ms", type=float, default=None,
+        "--max-p95-ms", type=_parse_budget, default=None,
         help="Exit non-zero if any steady-state p95 exceeds this device-specific budget.",
     )
     parser.add_argument(
-        "--max-coordination-ratio", type=float, default=None,
+        "--max-coordination-ratio", type=_parse_budget, default=None,
         help=(
             "Exit non-zero when a coordinated-write p95 exceeds this multiple "
             "of the slower light_on/light_off p95 on the same runner."

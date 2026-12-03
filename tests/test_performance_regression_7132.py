@@ -10,6 +10,8 @@ import subprocess
 import sys
 import weakref
 
+import pytest
+
 import _ha_stub
 
 _ha_stub.install()
@@ -90,6 +92,24 @@ def test_benchmark_cli_reports_both_budget_failures_without_corrupting_json():
     assert "light_on (n=20): p95 " in result.stderr
     assert "exceeds 0 ms" in result.stderr
     assert "multi_clause_command (n=20): coordination ratio " in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("option", "value"),
+    [("--max-p95-ms", "nan"), ("--max-coordination-ratio", "inf"), ("--max-p95-ms", "-1")],
+)
+def test_benchmark_cli_rejects_invalid_budgets(option, value):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "benchmark_v6_baseline.py"
+    result = subprocess.run(
+        [sys.executable, str(script), option, value],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 2, result.stderr
+    assert option in result.stderr
+    assert "budget must be finite and non-negative" in result.stderr
+    assert not result.stdout
 
 
 def test_registry_name_cache_is_bounded_structural_and_retains_no_snapshots():
