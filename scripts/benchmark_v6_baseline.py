@@ -517,18 +517,25 @@ if __name__ == "__main__":
             for stats in results:
                 if stats.scale == scale:
                     _print_stats(stats)
+    over_budget = False
     if args.max_p95_ms is not None:
-        p95_limit = float(args.max_p95_ms)
-        over_budget = tuple(
-            item
-            for item in results
-            if item.p95_ms
-            > V9_COMPLEX_P95_BUDGET_MS.get(item.label, p95_limit)
-        )
-        if over_budget:
-            raise SystemExit(1)
-    coordination_limit = args.max_coordination_ratio
-    if coordination_limit is not None:
-        limit = float(coordination_limit)
-        if any(ratio > limit for ratio in coordination_ratios.values()):
-            raise SystemExit(1)
+        for item in results:
+            limit = V9_COMPLEX_P95_BUDGET_MS.get(item.label, args.max_p95_ms)
+            if item.p95_ms > limit:
+                print(
+                    f"{item.label} (n={item.scale}): p95 {item.p95_ms:.4f} ms "
+                    f"exceeds {limit:g} ms",
+                    file=sys.stderr,
+                )
+                over_budget = True
+    if args.max_coordination_ratio is not None:
+        for label, ratio in coordination_ratios.items():
+            if ratio > args.max_coordination_ratio:
+                print(
+                    f"{label} (n={max(SCALES)}): coordination ratio {ratio:.4f} "
+                    f"exceeds {args.max_coordination_ratio:g}",
+                    file=sys.stderr,
+                )
+                over_budget = True
+    if over_budget:
+        raise SystemExit(1)
