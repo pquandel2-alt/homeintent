@@ -112,6 +112,21 @@ def test_benchmark_cli_rejects_invalid_budgets(option, value):
     assert not result.stdout
 
 
+@pytest.mark.parametrize("value", [",", "20,", "0", "-1"])
+def test_benchmark_cli_rejects_empty_or_nonpositive_scales(value):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "benchmark_v6_baseline.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--scales", value],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 2, result.stderr
+    assert "--scales" in result.stderr
+    assert "scales must be comma-separated positive integers" in result.stderr
+    assert not result.stdout
+
+
 def test_registry_name_cache_is_bounded_structural_and_retains_no_snapshots():
     _cached_names.cache_clear()
     entities = house_entities()

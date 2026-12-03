@@ -481,9 +481,19 @@ def _parse_budget(value: str) -> float:
     return budget
 
 
+def _parse_scales(value: str) -> list[int]:
+    try:
+        scales = [int(part) for part in value.split(",")]
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("scales must be comma-separated positive integers") from exc
+    if any(scale < 1 for scale in scales):
+        raise argparse.ArgumentTypeError("scales must be comma-separated positive integers")
+    return scales
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="HomeIntent latency benchmark")
-    parser.add_argument("--scales", default=",".join(map(str, SCALES)))
+    parser.add_argument("--scales", type=_parse_scales, default=",".join(map(str, SCALES)))
     parser.add_argument("--iterations", type=int, default=ITERATIONS)
     parser.add_argument("--warmup", type=int, default=WARMUP_ITERATIONS)
     parser.add_argument("--json", action="store_true", dest="as_json")
@@ -503,7 +513,7 @@ if __name__ == "__main__":
         ),
     )
     args = parser.parse_args()
-    SCALES[:] = [int(value) for value in args.scales.split(",") if value]
+    SCALES[:] = args.scales
     ITERATIONS = max(1, args.iterations)
     WARMUP_ITERATIONS = max(0, args.warmup)
     PIPELINE = args.pipeline
