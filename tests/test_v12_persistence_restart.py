@@ -9,6 +9,8 @@ import time
 from dataclasses import replace
 from datetime import timedelta
 
+import pytest
+
 from v12_harness import (
     NOW,
     build_world,
@@ -84,6 +86,103 @@ def test_restart_restores_pending_proposal_without_any_action(tmp_path):
         assert restarted.sink.device_calls == [("cover", "close_cover", {"entity_id": "cover.garage"})]
 
     asyncio.run(after())
+
+
+@pytest.mark.parametrize("downtime_minutes", [5, 16], ids=["before-deadline", "after-deadline"])
+def test_restart_preserves_proposal_snooze_deadline(tmp_path, downtime_minutes):
+    world = _world(tmp_path)
+
+    async def scenario():
+        await world.change("cover.garage", "open")
+        await world.ports.advance(timedelta(minutes=15))
+        reply = await world.engine.async_handle_reply(
+            "Frag mich in 15min erneut.", user_id="philipp", device_id="dev_living", is_admin=True,
+        )
+        assert reply is not None and "15 Minuten" in reply.speech
+        deadline = world.ports.clock + timedelta(minutes=15)
+        restarted = _restart(tmp_path, world)
+        restarted.ports.clock += timedelta(minutes=downtime_minutes)
+        assert await restarted.engine.async_restore() == 1
+        situation = restarted.engine.situations.get("entry_left_open:cover.garage")
+        assert situation is not None and situation.state is SituationState.SNOOZED
+        assert situation.snooze_until == deadline
+
+        assert restarted.ports.delivered == []
+        remaining = deadline - restarted.ports.clock
+        if remaining > timedelta(0):
+            await restarted.ports.advance(remaining - timedelta(seconds=1))
+            assert restarted.ports.delivered == []
+            await restarted.ports.advance(timedelta(seconds=1))
+        else:
+            await restarted.ports.advance(timedelta(0))
+        assert len(restarted.ports.delivered) == 1
+        assert restarted.ports.delivered[0].text == "Die Garage ist noch offen. Soll ich sie schließen?"
+        await restarted.ports.advance(timedelta(minutes=1))
+        assert len(restarted.ports.delivered) == 1
+        assert restarted.sink.device_calls == []
+
+    asyncio.run(scenario())
+
+
+def test_restart_skips_expired_snooze_when_garage_closed_during_downtime(tmp_path):
+    world = _world(tmp_path)
+
+    async def scenario():
+        await world.change("cover.garage", "open")
+        await world.ports.advance(timedelta(minutes=15))
+        reply = await world.engine.async_handle_reply(
+            "Frag mich in 15min erneut.", user_id="philipp", device_id="dev_living", is_admin=True,
+        )
+        assert reply is not None and "15 Minuten" in reply.speech
+
+        restarted = _restart(tmp_path, world)
+        restarted.ports.clock += timedelta(minutes=16)
+        restarted.ports.states["cover.garage"] = replace(restarted.ports.states["cover.garage"], state="closed")
+        await restarted.engine.async_restore()
+        await restarted.ports.advance(timedelta(minutes=1))
+
+        situation = restarted.engine.situations.get("entry_left_open:cover.garage")
+        assert situation is not None and situation.state is SituationState.RESOLVED
+        assert situation.snooze_until is None
+        assert restarted.ports.delivered == []
+        assert restarted.sink.device_calls == []
+
+        # Older stores could persist a deadline on a resolved situation.
+        records = restarted.engine.situations.to_dict()
+        for record in records:
+            if record["dedupe_key"] == situation.dedupe_key:
+                record["snooze_until"] = restarted.ports.clock.isoformat()
+        restored = SituationStore.from_list(records).get(situation.dedupe_key)
+        assert restored == situation
+
+    asyncio.run(scenario())
+
+
+def test_restart_clears_snooze_when_situation_expires(tmp_path):
+    config = ProactiveConfig(
+        enabled=True, situation_max_age={SituationKind.ENTRY_LEFT_OPEN: timedelta(minutes=20)},
+    )
+    world = _world(tmp_path, config=config)
+
+    async def scenario():
+        await world.change("cover.garage", "open")
+        await world.ports.advance(timedelta(minutes=15))
+        reply = await world.engine.async_handle_reply(
+            "In 15min.", user_id="philipp", device_id="dev_living", is_admin=True,
+        )
+        assert reply is not None and "15 Minuten" in reply.speech
+        restarted = _restart(tmp_path, world, config=config)
+        restarted.ports.clock += timedelta(minutes=6)
+        await restarted.engine.async_restore()
+
+        situation = restarted.engine.situations.get("entry_left_open:cover.garage")
+        assert situation is not None and situation.state is SituationState.EXPIRED
+        assert situation.snooze_until is None
+        await restarted.ports.advance(timedelta(minutes=15))
+        assert restarted.ports.delivered == []
+        assert restarted.sink.device_calls == []
+
+    asyncio.run(scenario())
 
 
 def test_restart_revalidates_live_state_and_cancels_stale_proposals(tmp_path):

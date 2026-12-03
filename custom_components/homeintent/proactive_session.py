@@ -24,6 +24,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Mapping, Sequence, cast
+from unicodedata import decimal
 
 from .entities import normalize_for_compare
 from .proactive_model import (
@@ -71,14 +72,24 @@ _IGNORE = frozenset({
 _LATER = frozenset({
     "spaeter", "nicht jetzt", "erinnere mich spaeter", "spaeter bitte",
     "bitte spaeter", "frag mich spaeter", "jetzt nicht",
+    "nein spaeter", "nein bitte spaeter", "nein spaeter bitte",
 })
 _LATER_MINUTES_RE = re.compile(
-    r"^(?:erinnere\s+mich|frag\s+mich|sag\s+es\s+mir)?\s*(?:bitte\s+)?"
-    r"in\s+(?P<n>\d{1,3}|einer|eins|zwei|drei|fuenf|zehn|fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)\s+"
-    r"(?P<unit>minute|minuten|stunde|stunden)(?:\s+nochmal|\s+noch\s+einmal|\s+erneut)?(?:\s+bitte)?$"
+    r"^(?:(?:nein|nicht jetzt|jetzt nicht)\s+)?(?:erinnere\s+mich|frag\s+mich|sag\s+es\s+mir)?\s*(?:bitte\s+)?"
+    r"in\s+(?:(?P<fraction>einer halben stunde|einer viertelstunde|anderthalb stunden|eineinhalb stunden)|"
+    r"(?P<n>\d+|einer|eins|zwei|drei|vier|fuenf|sechs|sieben|acht|neun|zehn|elf|zwoelf|"
+    r"fuenfzehn|zwanzig|dreissig|vierzig|fuenfzig|sechzig)(?:\s+|(?<=\d))"
+    r"(?P<unit>minute|minuten|min|stunde|stunden|std|h))(?:\s+nochmal|\s+noch\s+einmal|\s+erneut)?(?:\s+bitte)?$"
 )
+_FRACTION_MINUTES = {
+    "einer halben stunde": 30,
+    "einer viertelstunde": 15,
+    "anderthalb stunden": 90,
+    "eineinhalb stunden": 90,
+}
 _NUMBER_WORDS = {
-    "einer": 1, "eins": 1, "zwei": 2, "drei": 3, "fuenf": 5, "zehn": 10,
+    "einer": 1, "eins": 1, "zwei": 2, "drei": 3, "vier": 4, "fuenf": 5,
+    "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwoelf": 12,
     "fuenfzehn": 15, "zwanzig": 20, "dreissig": 30, "vierzig": 40,
     "fuenfzig": 50, "sechzig": 60,
 }
@@ -93,11 +104,11 @@ class ProposalReply:
 
 
 def classify_proposal_reply(text: str) -> ProposalReply | None:
-    """Exact short replies only; anything longer is not a proposal answer."""
+    """Recognize complete replies using fixed phrases and the snooze grammar."""
     normalized = normalize_for_compare(text)
-    normalized = re.sub(r"[^a-z0-9 ]+", " ", normalized)
+    normalized = re.sub(r"[^a-z\d ]+", " ", normalized)
     normalized = " ".join(normalized.split())
-    if not normalized or len(normalized.split()) > 8:
+    if not normalized:
         return None
     if normalized in _ACCEPT:
         return ProposalReply(ProposalChoice.ACCEPT)
@@ -109,9 +120,27 @@ def classify_proposal_reply(text: str) -> ProposalReply | None:
         return ProposalReply(ProposalChoice.LATER, DEFAULT_SNOOZE)
     match = _LATER_MINUTES_RE.fullmatch(normalized)
     if match is not None:
+        compact = "".join(text.split())
+        if re.search(r"(?:[-−–—－﹣][+＋﹢]*|[+＋﹢]{2}|[%٪％])\d|\d[%٪％]", compact):
+            return None
+        # Ignore punctuation, but never silently remove part of a number.
+        if re.search(r"[.,٫]\d", text) or any(
+            char.isnumeric() and not char.isdecimal() for char in text
+        ):
+            return None
+        fraction = match.group("fraction")
+        if fraction:
+            return ProposalReply(ProposalChoice.LATER, timedelta(minutes=_FRACTION_MINUTES[fraction]))
         raw = match.group("n")
-        amount = int(raw) if raw.isdigit() else _NUMBER_WORDS[raw]
-        unit = timedelta(hours=1) if match.group("unit").startswith("stunde") else timedelta(minutes=1)
+        unit = timedelta(hours=1) if match.group("unit") in {"stunde", "stunden", "std", "h"} else timedelta(minutes=1)
+        if raw.isdecimal():
+            if not raw.isascii():
+                raw = "".join(str(decimal(digit)) for digit in raw)
+            digits = raw.lstrip("0") or "0"
+            maximum = MAX_SNOOZE // unit
+            amount = int(digits) if len(digits) <= len(str(maximum)) else maximum
+        else:
+            amount = _NUMBER_WORDS[raw]
         snooze = min(MAX_SNOOZE, max(timedelta(minutes=1), unit * amount))
         return ProposalReply(ProposalChoice.LATER, snooze)
     return None
