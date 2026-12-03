@@ -139,6 +139,11 @@ def test_native_player_does_not_redirect_radio_to_an_unrelated_room_player(monke
 
     assert not turn.calls
     assert "kein eindeutig erkannter Music-Assistant-Player" in turn.speech
+    assert "wie er in Music Assistant heißt" in turn.speech
+
+    retry = house.say("Spiele den Sender 1live auf Kompaktbox")
+    assert retry.calls[-1][:2] == ("music_assistant", "play_media")
+    assert retry.calls[-1][2]["entity_id"] == ma_player.entity_id
 
 
 @pytest.mark.parametrize(
