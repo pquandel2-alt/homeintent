@@ -849,8 +849,11 @@ def test_media_alias_accepts_type_in_spoken_alias_and_plays_it(monkeypatch, tmp_
     )
 
     preview = house.say(f"Merke dir {spoken_title} als meinen 90er Sender")
-    assert preview.calls[0][:2] == ("music_assistant", "search")
+    assert [(domain, service) for domain, service, _data in preview.calls] == [
+        ("music_assistant", "search"),
+    ]
     assert preview.calls[0][2]["name"] == title
+    assert preview.calls[0][2]["media_type"] == "radio"
     assert "Soll ich" in preview.speech
     assert house.say("Ja").speech.startswith("Gespeichert")
 
