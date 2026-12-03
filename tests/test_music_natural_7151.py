@@ -295,6 +295,7 @@ def test_colloquial_volume_particles_are_not_library_sources(text):
         "Spiele den Sender WDR zwei auf Nord-Box",
         "Starte den Sender WDR zwei auf der Nord-Box",
         "Spiel bitte den Sender WDR zwei auf der Nord Box",
+        "Auf der Nord-Box bitte WDR zwei",
     ],
 )
 def test_radio_uses_exact_speaker_name_or_alias(monkeypatch, text):
