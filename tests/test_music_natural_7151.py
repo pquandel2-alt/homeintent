@@ -121,6 +121,26 @@ def test_explicit_native_sonos_name_links_to_unique_ma_player_in_same_area(monke
         assert turn.calls[-1][2]["entity_id"] == ma_player.entity_id
 
 
+def test_native_player_does_not_redirect_radio_to_an_unrelated_room_player(monkeypatch):
+    native = _studio_player(
+        entity_id="media_player.studio_tv",
+        integration="androidtv",
+        config_entry_id=None,
+    )
+    ma_player = _studio_player(friendly_name="Kompaktbox", aliases=())
+    house = HouseConversation(monkeypatch, entities=[native, ma_player])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "1LIVE", "uri": "library://radio/1live"}]
+    )
+
+    turn = house.say("Spiele den Sender 1live auf Studio-Lautsprecher")
+
+    assert not turn.calls
+    assert "kein eindeutig erkannter Music-Assistant-Player" in turn.speech
+
+
 @pytest.mark.parametrize(
     "text",
     [

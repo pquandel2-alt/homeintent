@@ -392,7 +392,7 @@ async def async_resolve_music_assistant(
         )
         if ma_target.player is not None or (explicit_library_request and ma_target.question):
             target = ma_target
-    elif player is not None and player in named and player.integration != DOMAIN:
+    elif player is not None and player in named and player.integration == "sonos":
         # Home Assistant exposes a native Sonos entity and a Music Assistant
         # player separately.  We link them only with explicit spoken native
         # identity plus exactly one MA player in that same area. An offline
