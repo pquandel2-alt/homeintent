@@ -196,6 +196,19 @@ def test_implicit_live_power_matches_contiguous_words_in_one_name(aliases, match
     assert (answer is not None) is matches
 
 
+@pytest.mark.parametrize(("aliases", "matches"), [
+    (("Leistung Waschmaschine", "Keller"), False),
+    (("Waschmaschine Keller",), True),
+])
+def test_explicit_live_power_matches_words_in_one_name(aliases, matches):
+    from homeintent.energy_query import current_power_answer
+
+    meter = next(entity for entity in house_entities() if entity.entity_id == "sensor.leistung_waschmaschine")
+    meter = replace(meter, aliases=aliases)
+    answer = current_power_answer("Wie viel Strom verbraucht die Waschmaschine Keller gerade?", [meter])
+    assert (answer is not None) is matches
+
+
 @pytest.mark.parametrize("state", ["unavailable", "NaN", "Infinity", "-Infinity", "1e999"])
 def test_current_power_reports_invalid_measurement_as_unavailable(state):
     from homeintent.energy_query import current_power_answer

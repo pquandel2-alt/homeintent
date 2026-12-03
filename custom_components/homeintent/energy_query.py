@@ -152,7 +152,10 @@ def current_power_answer(text: str, entities: Sequence[EntitySnapshot]) -> str |
         return None  # the house's own power keeps its established answer
     power_sensors = (entity for entity in entities if _is_power(entity) and not _is_energy(entity))
     if device_phrase is None:
-        named = [entity for entity in power_sensors if device <= _name_words(entity)]
+        named = [
+            entity for entity in power_sensors
+            if any(device <= set(_words(name)) for name in (entity.friendly_name, *entity.aliases))
+        ]
     else:
         phrase = f" {device_phrase} "
         named = [
