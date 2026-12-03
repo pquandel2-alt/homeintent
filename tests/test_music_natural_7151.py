@@ -405,6 +405,12 @@ def test_radio_dialog_disambiguates_shared_alias_by_room(monkeypatch, reply):
     assert selected.calls[-1][2]["entity_id"] == studio.entity_id
     assert selected.calls[-1][2]["media_id"] == "library://radio/wdr2"
 
+    house.say("Spiele den Sender WDR zwei auf Nord Box")
+    conflicting_rooms = house.say("Auf Nord Box im Polraum in der Küche")
+    assert not conflicting_rooms.calls
+    assert "Der offene Entwurf wurde verworfen" in conflicting_rooms.speech
+    assert not house.say(reply).calls
+
 
 @pytest.mark.parametrize("unavailable_state", ["unavailable", "unknown"])
 @pytest.mark.parametrize("kitchen_state", ["idle", "unavailable"])
