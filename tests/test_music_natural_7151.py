@@ -288,10 +288,16 @@ def test_colloquial_volume_particles_are_not_library_sources(text):
 
 
 @pytest.mark.parametrize(
-    "spoken_name",
-    ["Studiobox", "Nord Box", "Nord-Box"],
+    "text",
+    [
+        "Spiele den Sender WDR zwei auf Studiobox",
+        "Spiele den Sender WDR zwei auf Nord Box",
+        "Spiele den Sender WDR zwei auf Nord-Box",
+        "Starte den Sender WDR zwei auf der Nord-Box",
+        "Spiel bitte den Sender WDR zwei auf der Nord Box",
+    ],
 )
-def test_radio_uses_exact_speaker_name_or_alias(monkeypatch, spoken_name):
+def test_radio_uses_exact_speaker_name_or_alias(monkeypatch, text):
     target = _studio_player(friendly_name="Studiobox", aliases=("Nord-Box",))
     other = _studio_player(
         entity_id="media_player.ma_other",
@@ -305,7 +311,7 @@ def test_radio_uses_exact_speaker_name_or_alias(monkeypatch, spoken_name):
         radio=[{"name": "WDR 2", "uri": "library://radio/wdr2"}]
     )
 
-    turn = house.say(f"Spiele den Sender WDR zwei auf {spoken_name}")
+    turn = house.say(text)
 
     assert turn.calls, turn.speech
     assert turn.calls[-1][:2] == ("music_assistant", "play_media"), turn.speech
