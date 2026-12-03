@@ -19,6 +19,7 @@ from ..media import (
     PendingMediaCommand,
     claims_other_target,
     merge_media_continuation,
+    named_playback_players,
     parse_media_request,
     resolve_media,
 )
@@ -33,6 +34,8 @@ from ..nlu.automation_confirmation import ConfirmationReply, classify_confirmati
 from ..nlu.clause_binding import analyse_clause_bindings
 from ..nlu.composition import independent_predicate_clauses
 from ..nlu.language_frontend import LanguageDocument, analyse_language
+from ..nlu.place_model import PlaceKind
+from ..nlu.self_correction import utterance_fields
 from ..nlu.semantic_utterance import analyse_utterance
 from ..security_control import conversation_user_id
 
@@ -56,12 +59,8 @@ _MEDIA_TYPE_SELECTIONS = {
 
 def _selected_media_type(text: str, allowed: tuple[str, ...]) -> str | None:
     words = set(words_of(text))
-    matches = [
-        kind
-        for kind in allowed
-        if words & _MEDIA_TYPE_SELECTIONS.get(kind, frozenset())
-    ]
-    return matches[0] if len(matches) == 1 else None
+    matches = [kind for kind, markers in _MEDIA_TYPE_SELECTIONS.items() if words & markers]
+    return matches[0] if len(matches) == 1 and matches[0] in allowed else None
 
 
 def _media_selection_matches(text: str, entity: EntitySnapshot) -> bool:
@@ -439,21 +438,65 @@ class MediaCommandSupport:
                 response,
                 "Die Medienänderung widerspricht dem offenen Auftrag; ich habe nichts gestartet.",
             )
+        fields, _ = utterance_fields(user_input.text, entities)
+        named_ids = {
+            entity_id for field in fields if field.kind == "target"
+            for entity_id in field.registry_ids
+        }
+        place = next(
+            (field.place for field in fields
+             if field.place is not None and field.place.kind in {PlaceKind.AREA, PlaceKind.FLOOR}),
+            None,
+        )
+        expected_config_entry_id = pending.config_entry_id
         if pending.stage == "player":
-            candidates = [
-                entity
-                for entity in entities
-                if entity.entity_id in pending.player_ids
-            ]
-            matches = [
-                entity
+            player_options = dict(pending.player_options)
+            candidates = [entity for entity in entities if entity.entity_id in player_options]
+            if len(candidates) != len(player_options):
+                self._runtime.dialog_manager.cancel(user_input.conversation_id, task.task_id)
+                availability = (
+                    "Mindestens einer der angebotenen Lautsprecher ist nicht mehr verfügbar."
+                    if candidates else "Keiner der angebotenen Lautsprecher ist noch verfügbar."
+                )
+                return self._answer(
+                    user_input, response,
+                    f"{availability} Bitte nenne Sender und Ziel erneut.",
+                )
+            if any(
+                entity.config_entry_id != player_options[entity.entity_id]
                 for entity in candidates
-                if _media_selection_matches(user_input.text, entity)
+            ):
+                self._runtime.dialog_manager.cancel(user_input.conversation_id, task.task_id)
+                return self._answer(
+                    user_input, response,
+                    "Ein angebotener Lautsprecher gehört inzwischen zu einer anderen "
+                    "Music-Assistant-Instanz. Bitte nenne Sender und Ziel erneut.",
+                )
+            selection_pool = entities if named_ids else candidates
+            if not named_ids and place is not None:
+                # A room-only reply retains the name from the original command.
+                selection_pool = candidates + [
+                    entity for entity in named_playback_players(
+                        pending.request, [item for item in entities if item.domain == "media_player"]
+                    )
+                    if entity.entity_id not in player_options
+                ]
+            matches = [
+                entity for entity in selection_pool
+                if entity.domain == "media_player"
+                and (named_ids or place is not None)
+                and (not named_ids or entity.entity_id in named_ids)
+                and (place is None or place.contains(entity))
             ]
-            if len(matches) == 1:
+            if len(matches) == 1 and matches[0].entity_id in player_options:
                 chosen = matches[0]
+                expected_config_entry_id = player_options[chosen.entity_id]
         elif pending.stage == "media_type" and pending.player_id is not None:
-            media_type = _selected_media_type(user_input.text, pending.media_types)
+            type_text = list(user_input.text)
+            for field in fields:
+                if field.registry_ids or field.kind == "place":
+                    type_text[field.start:field.end] = " " * (field.end - field.start)
+            media_type = _selected_media_type("".join(type_text), pending.media_types)
             if media_type is not None:
                 request = replace(request, media_type=media_type)
                 chosen = next(
@@ -464,6 +507,24 @@ class MediaCommandSupport:
                     ),
                     None,
                 )
+                if chosen is None:
+                    self._runtime.dialog_manager.cancel(user_input.conversation_id, task.task_id)
+                    return self._answer(
+                        user_input,
+                        response,
+                        "Der ursprünglich gewählte Lautsprecher ist nicht mehr verfügbar. "
+                        "Bitte nenne Sender und Ziel erneut.",
+                    )
+        if chosen is not None and (
+            (named_ids and chosen.entity_id not in named_ids)
+            or (place is not None and not place.contains(chosen))
+        ):
+            return self._result(
+                user_input,
+                response,
+                "Der genannte Lautsprecher oder Raum passt nicht zur Rückfrage. "
+                "Bitte nenne Sender und Ziel erneut, wenn du den Lautsprecher wechseln möchtest.",
+            )
         if chosen is None:
             return self._result(
                 user_input,
@@ -472,6 +533,18 @@ class MediaCommandSupport:
                 "Bitte nenne den Player oder Medientyp.",
             )
         self._runtime.dialog_manager.cancel(user_input.conversation_id, task.task_id)
+        if chosen.state in {"unavailable", "unknown"}:
+            return self._answer(
+                user_input, response,
+                "Der ausgewählte Lautsprecher ist gerade nicht verfügbar.",
+            )
+        if chosen.config_entry_id != expected_config_entry_id:
+            return self._answer(
+                user_input,
+                response,
+                "Der Lautsprecher gehört inzwischen zu einer anderen Music-Assistant-Instanz. "
+                "Bitte nenne Sender und Ziel erneut.",
+            )
         resolved = await async_resolve_music_assistant(
             self.hass,
             request,

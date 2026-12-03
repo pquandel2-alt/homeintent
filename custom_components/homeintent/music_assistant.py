@@ -12,6 +12,7 @@ import asyncio
 from dataclasses import dataclass
 import logging
 import re
+from itertools import groupby
 from typing import Mapping, Sequence
 
 from homeassistant.core import Context, HomeAssistant
@@ -22,8 +23,9 @@ from .media import (
     QUEUE_MODES,
     MediaPlayerResolution,
     MediaRequest,
-    _as_said,
+    media_source_as_said,
     media_words,
+    named_playback_players,
     resolve_media_player,
 )
 from .service_call import ServiceCallPlan
@@ -34,6 +36,7 @@ DOMAIN = "music_assistant"
 SEARCH = "search"
 PLAY_MEDIA = "play_media"
 SEARCH_TIMEOUT_SECONDS = 9.0
+_SEARCH_RESULT_LIMIT = 10
 _SUPPORTED_TYPES = frozenset({"artist", "album", "playlist", "track", "radio"})
 _RESPONSE_KEYS = {
     "artists": "artist",
@@ -147,9 +150,10 @@ class PendingMusicAssistant:
 
     stage: str  # player | media_type
     request: MediaRequest
-    player_ids: tuple[str, ...] = ()
+    player_options: tuple[tuple[str, str | None], ...] = ()
     player_id: str | None = None
     media_types: tuple[str, ...] = ()
+    config_entry_id: str | None = None
 
 
 def _available(hass: HomeAssistant, service: str) -> bool:
@@ -157,19 +161,7 @@ def _available(hass: HomeAssistant, service: str) -> bool:
     return bool(checker and checker(DOMAIN, service))
 
 
-def _safe_item(raw: object, media_type: str) -> MusicAssistantItem | None:
-    if not isinstance(raw, Mapping):
-        return None
-    name = raw.get("name")
-    uri = raw.get("uri")
-    if not isinstance(name, str) or not name.strip() or not isinstance(uri, str):
-        return None
-    if not is_safe_music_assistant_media_id(uri):
-        return None
-    return MusicAssistantItem(name.strip(), uri, media_type)
-
-
-def _number_name_parts(value: str) -> tuple[str, ...]:
+def _number_name_parts(parts: Sequence[str]) -> tuple[str, ...]:
     """Return the bounded speech-equivalent parts of one media name.
 
     This deliberately is not fuzzy matching.  Only punctuation boundaries and
@@ -177,11 +169,18 @@ def _number_name_parts(value: str) -> tuple[str, ...]:
     are folded.  Compact branding (``1LIVE``) is compared separately below.
     """
 
-    folded = normalize_for_compare(value)
-    parts = re.findall(r"[a-z0-9]+", folded)
     return tuple(
         _NUMBER_WORDS[part] if part in _NUMBER_WORDS else part
         for part in parts
+    )
+
+
+def _numeric_name_runs(name: str) -> tuple[str, ...]:
+    """Split compact labels at digit boundaries without merging adjacent words."""
+    return tuple(
+        "".join(run)
+        for part in _number_name_parts(media_words(name))
+        for _, run in groupby(part, key=str.isdigit)
     )
 
 
@@ -190,21 +189,12 @@ def _number_name_equivalent(left: str, right: str) -> bool:
 
     if normalize_for_compare(left) == normalize_for_compare(right):
         return True
-    left_parts = _number_name_parts(left)
-    right_parts = _number_name_parts(right)
-    if not left_parts or not right_parts:
-        return False
-    numeric = any(
-        any(char.isdigit() for char in part)
-        for part in (*left_parts, *right_parts)
-    )
-    if not numeric:
-        return False
-    return left_parts == right_parts or "".join(left_parts) == "".join(right_parts)
+    left_runs = _numeric_name_runs(left)
+    return any(run.isdigit() for run in left_runs) and left_runs == _numeric_name_runs(right)
 
 
 def _search_name_variants(name: str) -> tuple[str, ...]:
-    """Bounded service-search spellings for STT number words.
+    """Bounded service-search spellings for numeric names.
 
     Music Assistant may filter before returning results, so accepting an
     equivalent returned name is insufficient when ``eins live`` does not make
@@ -212,35 +202,46 @@ def _search_name_variants(name: str) -> tuple[str, ...]:
     are tried after the original query.
     """
 
-    parts = _number_name_parts(name)
-    original_parts = tuple(re.findall(r"[a-z0-9]+", normalize_for_compare(name)))
-    if not parts or parts == original_parts:
+    parts = _numeric_name_runs(name)
+    if not any(part.isdigit() for part in parts):
         return (name,)
-    candidates = (name, " ".join(parts), "".join(parts))
-    return tuple(dict.fromkeys(candidate for candidate in candidates if candidate))
+    compact = parts[0]
+    for previous, part in zip(parts, parts[1:]):
+        if previous[-1].isdigit() == part[0].isdigit():
+            compact += " "
+        compact += part
+    original = normalize_for_compare(name)
+    variants = dict.fromkeys(
+        variant for variant in (" ".join(parts), compact) if variant != original
+    )
+    return (name, *variants)
 
 
-def _exact_items(
+def _exact_search_result(
     response: object, query: str, requested_type: str | None
-) -> tuple[MusicAssistantItem, ...]:
+) -> MusicAssistantSearchResult:
     if not isinstance(response, Mapping):
-        return ()
-    wanted = normalize_for_compare(query)
+        return MusicAssistantSearchResult("malformed")
     found: dict[tuple[str, str], MusicAssistantItem] = {}
     for key, media_type in _RESPONSE_KEYS.items():
         if requested_type is not None and media_type != requested_type:
             continue
-        raw_items = response.get(key, ())
-        if not isinstance(raw_items, (list, tuple)):
-            continue
-        for raw in raw_items:
-            item = _safe_item(raw, media_type)
-            if item is not None and (
-                normalize_for_compare(item.name) == wanted
-                or _number_name_equivalent(item.name, query)
-            ):
-                found[(item.media_type, item.uri)] = item
-    return tuple(found.values())
+        entries = response[key]
+        if len(entries) >= _SEARCH_RESULT_LIMIT:
+            return MusicAssistantSearchResult("limited")
+        for raw in entries:
+            if not isinstance(raw, Mapping):
+                return MusicAssistantSearchResult("malformed")
+            name = raw.get("name")
+            if not isinstance(name, str) or not name.strip():
+                return MusicAssistantSearchResult("malformed")
+            if not _number_name_equivalent(name, query):
+                continue
+            uri = raw.get("uri")
+            if not isinstance(uri, str) or not is_safe_music_assistant_media_id(uri):
+                return MusicAssistantSearchResult("unsafe")
+            found[(media_type, uri)] = MusicAssistantItem(name.strip(), uri, media_type)
+    return MusicAssistantSearchResult("ok", tuple(found.values()))
 
 
 def _valid_search_response(response: object) -> bool:
@@ -248,12 +249,6 @@ def _valid_search_response(response: object) -> bool:
     return isinstance(response, Mapping) and all(
         isinstance(response.get(key), (list, tuple)) for key in _RESPONSE_KEYS
     )
-
-
-def _query_as_said(request: MediaRequest) -> str:
-    if request.text:
-        return _as_said(request.text, request.source_words)
-    return " ".join(request.source_words)
 
 
 def _spoken_list(values: Sequence[str]) -> str:
@@ -275,18 +270,19 @@ async def async_search_exact_music_assistant(
     library_only: bool,
     context: Context | None = None,
 ) -> MusicAssistantSearchResult:
-    """Search the real MA service once, bounded and without exposing errors."""
+    """Search exact MA name variants within one deadline."""
     if not config_entry_id or media_type not in _SUPPORTED_TYPES | {None}:
         return MusicAssistantSearchResult("invalid")
     if not _available(hass, SEARCH):
         return MusicAssistantSearchResult("unavailable")
     data: dict[str, object] = {
         "config_entry_id": config_entry_id,
-        "limit": 10,
+        "limit": _SEARCH_RESULT_LIMIT,
         "library_only": library_only,
     }
     if media_type is not None:
         data["media_type"] = media_type
+    found: dict[tuple[str, str], MusicAssistantItem] = {}
     try:
         # One deadline covers every deterministic spelling variant.  Adding
         # STT normalization must never multiply the request latency budget.
@@ -304,18 +300,18 @@ async def async_search_exact_music_assistant(
                 if not _valid_search_response(response):
                     _LOGGER.warning("HomeIntent Music Assistant returned a malformed search response")
                     return MusicAssistantSearchResult("malformed")
-                items = _exact_items(response, name, media_type)
-                if items:
-                    return MusicAssistantSearchResult("ok", items)
-                if _has_raw_exact_name(response, name, media_type):
-                    return MusicAssistantSearchResult("unsafe")
+                result = _exact_search_result(response, name, media_type)
+                if result.status != "ok":
+                    return result
+                for item in result.items:
+                    found.setdefault((item.media_type, item.uri), item)
     except TimeoutError:
         _LOGGER.warning("HomeIntent Music Assistant library search timed out")
         return MusicAssistantSearchResult("timeout")
     except HomeAssistantError:
         _LOGGER.warning("HomeIntent Music Assistant library search failed")
         return MusicAssistantSearchResult("unavailable")
-    return MusicAssistantSearchResult("ok")
+    return MusicAssistantSearchResult("ok", tuple(found.values()))
 
 
 async def async_resolve_music_assistant(
@@ -345,9 +341,19 @@ async def async_resolve_music_assistant(
         )
     if request.media_type is not None and request.media_type not in _SUPPORTED_TYPES:
         return MusicAssistantResolution(None, "Diesen Medientyp unterstütze ich nicht.")
-    explicit_library_request = request.media_type is not None or request.library_only
-    if not (_available(hass, SEARCH) and _available(hass, PLAY_MEDIA)):
-        if explicit_library_request:
+    radio_prefix = (
+        request.media_type in {None, "radio"}
+        and len(request.source_words) > 1
+        and request.source_words[0] == "radio"
+    )
+    requested_type = "radio" if radio_prefix else request.media_type
+    explicit_library_request = requested_type is not None or request.library_only
+    search_available = _available(hass, SEARCH)
+    playback_available = _available(hass, PLAY_MEDIA)
+    if not (search_available and playback_available):
+        if request.media_type is not None or request.library_only or (
+            radio_prefix and (search_available or playback_available)
+        ):
             return MusicAssistantResolution(
                 None, "Music Assistant ist nicht verfügbar; ich habe nichts gestartet."
             )
@@ -355,44 +361,46 @@ async def async_resolve_music_assistant(
 
     usable = [entity for entity in entities if entity.state not in {"unavailable", "unknown"}]
     ma_players = [
-        entity for entity in usable
-        if entity.integration == DOMAIN and entity.config_entry_id
+        entity for entity in entities
+        if entity.domain == "media_player" and entity.integration == DOMAIN and entity.config_entry_id
+    ]
+    named = named_playback_players(
+        request, [entity for entity in entities if entity.domain == "media_player"]
+    )
+    # Resolve identity before availability. Dropping an explicitly named
+    # offline player would silently choose an available namesake.
+    unavailable_named = [
+        player for player in named if player.state in {"unavailable", "unknown"}
     ]
     all_target = resolve_media_player(
-        request, usable, satellite_area_id=satellite_area_id, match_source_lists=False
+        request, [*usable, *unavailable_named],
+        satellite_area_id=satellite_area_id, match_source_lists=False,
+        named_players=named,
     )
-    ma_target = resolve_media_player(
-        request, ma_players, satellite_area_id=satellite_area_id, match_source_lists=False
-    ) if ma_players else MediaPlayerResolution(None, "Ich finde keinen Music-Assistant-Player.")
-
+    player = all_target.player
+    if player in unavailable_named:
+        return MusicAssistantResolution(
+            None, "Der genannte Lautsprecher ist gerade nicht verfügbar."
+        )
     target = all_target
-    if ma_target.player is not None:
-        # An explicit MA player/place or the satellite area is the strongest
-        # playback route.  Native Sonos entities in the same room must not
-        # make that proven route ambiguous.
-        target = ma_target
-    elif all_target.player is not None and all_target.player.integration != DOMAIN:
-        native = all_target.player
-        text_words = media_words(request.text)
-
-        def explicitly_names(entity: EntitySnapshot) -> bool:
-            for name in (entity.friendly_name, *entity.aliases):
-                parts = media_words(name)
-                if parts and any(
-                    text_words[index:index + len(parts)] == parts
-                    for index in range(len(text_words) - len(parts) + 1)
-                ):
-                    return True
-            return False
-
+    # Keep explicit names grounded in the full registry. Resolving them again
+    # against only MA players can promote a shorter, overlapping name.
+    if not named and ma_players:
+        ma_target = resolve_media_player(
+            request, ma_players, satellite_area_id=satellite_area_id,
+            match_source_lists=False, named_players=(),
+        )
+        if ma_target.player is not None or (explicit_library_request and ma_target.question):
+            target = ma_target
+    elif player is not None and player in named and player.integration == "sonos":
         # Home Assistant exposes a native Sonos entity and a Music Assistant
         # player separately.  We link them only with explicit spoken native
-        # identity plus exactly one available MA player in that same area.
-        # With no area or several MA players we ask/refuse instead of guessing.
+        # identity plus exactly one MA player in that same area. An offline
+        # counterpart still makes the choice ambiguous.
         counterparts = [
-            player for player in ma_players
-            if native.area_id is not None and player.area_id == native.area_id
-        ] if explicitly_names(native) else []
+            candidate for candidate in ma_players
+            if player.area_id is not None and candidate.area_id == player.area_id
+        ]
         if len(counterparts) == 1:
             target = MediaPlayerResolution(counterparts[0])
         elif len(counterparts) > 1:
@@ -404,13 +412,15 @@ async def async_resolve_music_assistant(
                 question=True,
                 candidates=tuple(counterparts),
             )
-    elif explicit_library_request and ma_target.question:
-        target = ma_target
 
     if target.player is None:
         pending = (
             PendingMusicAssistant(
-                "player", request, player_ids=tuple(item.entity_id for item in target.candidates)
+                "player",
+                request,
+                player_options=tuple(
+                    (item.entity_id, item.config_entry_id) for item in target.candidates
+                ),
             )
             if target.question and target.candidates else None
         )
@@ -421,12 +431,17 @@ async def async_resolve_music_assistant(
             return MusicAssistantResolution(
                 None,
                 f"{player.friendly_name} ist kein eindeutig erkannter Music-Assistant-Player; "
-                "ich habe nichts gestartet.",
+                "ich habe nichts gestartet. Bitte nenne den Namen oder Alias "
+                "des Music-Assistant-Players in Home Assistant.",
             )
         return None
 
-    query = _query_as_said(request)
-    requested_type = request.media_type
+    if player.state in {"unavailable", "unknown"}:
+        return MusicAssistantResolution(
+            None, "Der ausgewählte Music-Assistant-Player ist gerade nicht verfügbar."
+        )
+
+    query = media_source_as_said(request)
     try:
         # The initial full-name lookup and the optional structural ``Radio X``
         # retry share one deadline.  A fallback must not double latency.
@@ -440,25 +455,11 @@ async def async_resolve_music_assistant(
                 context=context,
             )
             items = searched.items
-            # ``Radio Bob`` may be the exact library name, while ``Radio
-            # Energy`` may be the natural German type plus the library name
-            # ``ENERGY``.  Preserve the exact full-name result first.  Only
-            # when it has no match, retry the bounded structural reading as a
-            # radio request; never maintain a station dictionary or use a
-            # fuzzy result.
-            if (
-                not items
-                and searched.status == "ok"
-                and requested_type is None
-                and len(request.source_words) > 1
-                and request.source_words[0] == "radio"
-            ):
-                fallback_words = request.source_words[1:]
-                fallback_query = (
-                    _as_said(request.text, fallback_words)
-                    if request.text
-                    else " ".join(fallback_words)
-                )
+            # Compare the complete station name before treating "Radio" as
+            # a type prefix. Both searches are scoped to stations so an
+            # identically named track cannot intercept the request.
+            if radio_prefix and not items and searched.status == "ok":
+                fallback_query = media_source_as_said(request, skip_words=1)
                 searched = await async_search_exact_music_assistant(
                     hass,
                     config_entry_id=player.config_entry_id,
@@ -468,7 +469,6 @@ async def async_resolve_music_assistant(
                     context=context,
                 )
                 query = fallback_query
-                requested_type = "radio"
                 items = searched.items
     except TimeoutError:
         return MusicAssistantResolution(
@@ -485,6 +485,12 @@ async def async_resolve_music_assistant(
     if searched.status in {"malformed", "invalid"}:
         return MusicAssistantResolution(
             None, "Music Assistant hat keine gültige Suchantwort geliefert; ich habe nichts gestartet."
+        )
+    if searched.status == "limited":
+        return MusicAssistantResolution(
+            None,
+            "Die Suche hat die Treffergrenze erreicht. Bitte nenne den vollständigen Namen.",
+            question=True,
         )
     if not items:
         if searched.status == "unsafe":
@@ -515,6 +521,7 @@ async def async_resolve_music_assistant(
                 request,
                 player_id=player.entity_id,
                 media_types=media_types,
+                config_entry_id=player.config_entry_id,
             ),
         )
 
@@ -534,27 +541,6 @@ async def async_resolve_music_assistant(
         f"{player.friendly_name} spielt {_TYPE_NAMES[item.media_type]} „{item.name}“.",
         media_plan=typed,
     )
-
-
-def _has_raw_exact_name(response: object, query: str, requested_type: str | None) -> bool:
-    if not isinstance(response, Mapping):
-        return False
-    wanted = normalize_for_compare(query)
-    for key, media_type in _RESPONSE_KEYS.items():
-        if requested_type is not None and requested_type != media_type:
-            continue
-        values = response.get(key, ())
-        if isinstance(values, (list, tuple)) and any(
-            isinstance(value, Mapping)
-            and isinstance(value.get("name"), str)
-            and (
-                normalize_for_compare(value["name"]) == wanted
-                or _number_name_equivalent(value["name"], query)
-            )
-            for value in values
-        ):
-            return True
-    return False
 
 
 __all__ = (

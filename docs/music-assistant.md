@@ -14,6 +14,13 @@ und keinen direkten Zugriff auf dessen Server oder auf Radio-URLs.
    Playern in einem Raum fragt HomeIntent nach, sofern keine eindeutige
    Auswahl aus der Äußerung hervorgeht.
 
+Für geeignete Lautsprecher, die bereits in Home Assistant verfügbar sind,
+kann Music Assistant den Anbieter [Home Assistant Media Players](https://www.music-assistant.io/integration/)
+verwenden. Dieser Anbieter setzt das Home-Assistant-Plugin in Music Assistant
+voraus. Gib die anschließend von der Music-Assistant-Integration bereitgestellte
+Player-Entität für HomeIntent frei und verwende ihren Namen oder einen Alias,
+zum Beispiel „Spiele den Sender WDR zwei auf der Nord-Box“.
+
 HomeIntent erkennt die Fähigkeiten zur Laufzeit. Die Bibliothekssuche wird nur
 verwendet, wenn `music_assistant.search` und `music_assistant.play_media`
 tatsächlich registriert sind. Fehlt Music Assistant oder eine der Aktionen,
@@ -40,10 +47,24 @@ Studio Lautsprecher“ zwei Formen derselben Zielbindung. Zwei Registry-Namen
 werden dadurch nicht zusammengelegt; mehrere tatsächlich genannte Player
 bleiben mehrdeutig und führen zu keiner Ausführung.
 
+Bei überlappenden Lautsprechernamen zählt die vollständige Namensphrase.
+„Nord Box“ kann dadurch den Alias „Nord-Box“ ansprechen, auch wenn ein anderes
+Gerät „Nord“ heißt. Teilen sich Player denselben Namen, fragt
+HomeIntent mit den bekannten Raumnamen nach. „Auf Nord Box im Polraum“
+kann die Auswahl auf den Player in diesem Raum eingrenzen. Auch ein nicht
+verfügbarer Player zählt bei der Namensauflösung mit. Wird er eindeutig
+ausgewählt, meldet HomeIntent seine Nichtverfügbarkeit vor der Sendersuche.
+Steht eine unbekannte Zielangabe am Ende des Wiedergabewunsches, wiederholt
+HomeIntent sie in der Fehlermeldung. Bei „Spiele WDR zwei auf West Box“ nennt
+die Antwort beispielsweise „auf West Box“. Die Wiedergabe bleibt aus.
+
 Home Assistant kann denselben Sonos-Lautsprecher als native Sonos-Entity und
 als Music-Assistant-Player zeigen. Nennt die Äußerung ausdrücklich die native
 Entity, darf HomeIntent sie nur dann auf Music Assistant abbilden, wenn beide
-im selben HA-Bereich liegen und dort genau ein verfügbarer MA-Player existiert.
+im selben HA-Bereich liegen und dort genau ein MA-Player existiert.
+Ist dieser Player gerade nicht verfügbar, bleibt die Wiedergabe aus.
+Bei mehreren Playern zählen auch vorübergehend nicht verfügbare Geräte
+für die Rückfrage.
 Ohne Bereich oder bei mehreren Gegenstücken wird nicht geraten. Ein direkt
 genannter MA-Player, ein eindeutig genannter Bereich und die aktuelle
 Satellitenzuordnung behalten ihre bestehende, streng eindeutige Zielauflösung.
@@ -57,17 +78,26 @@ akzeptiert nur einen exakt normalisierten Namen und eine von Music Assistant
 gelieferte, nicht webbasierte Media-ID. Ähnlich klingende Namen reichen nicht.
 Für von der Spracherkennung ausgeschriebene Zahlen gilt eine eng begrenzte
 Schreibäquivalenz: beispielsweise passen „eins live“ zu `1LIVE` und „WDR
-zwei“ zu `WDR 2`. Dabei wird keine phonetische oder unscharfe Sendersuche
-verwendet; Music Assistant muss weiterhin genau einen äquivalent geschriebenen
-Treffer mit sicherer Media-ID liefern. Alle dafür nötigen Suchvarianten teilen
-sich dasselbe Neun-Sekunden-Zeitbudget.
+zwei“ zu `WDR 2`. Grenzen zwischen Zahlen und zwischen Wörtern bleiben
+erhalten. „WDR eins zwei“ passt damit zu `WDR 1 2`. HomeIntent verwendet
+dabei keine phonetische oder unscharfe Sendersuche. Music Assistant muss
+weiterhin genau einen äquivalent geschriebenen
+Treffer mit sicherer Media-ID liefern. HomeIntent prüft alle vorgesehenen
+Schreibvarianten innerhalb derselben neun Sekunden. Mehrfach gelieferte
+Media-IDs zählen einmal. Verschiedene IDs für denselben gesprochenen
+Sendernamen verhindern eine automatische Wiedergabe.
+Liefert die Suche zu einem passenden Namen eine unsichere oder fehlende
+Media-ID, meldet HomeIntent das und bricht die Wiedergabe ab.
+Erreicht eine relevante Trefferliste das Limit von zehn Einträgen, kann
+Music Assistant weitere Treffer ausgelassen haben. HomeIntent bittet dann
+um einen genaueren Namen.
 
 „Radio“ kann sowohl Bestandteil eines echten Namens wie `Radio Bob` als auch
 eine Typangabe wie in „Radio Energy“ sein. HomeIntent prüft deshalb zuerst den
-vollständigen Namen. Nur wenn dieser keinen exakten Treffer liefert, wird der
-Rest einmal als Radiosender gesucht. So gewinnt ein tatsächlich vorhandener
-Sender `Radio Bob`, während `Radio Energy` sicher den eindeutig belegten
-Radiosender `ENERGY` erreichen kann. Es gibt keine fest eingebaute Senderliste.
+vollständigen Namen unter den Radiosendern. Nur wenn diese Suche keinen exakten
+Treffer liefert, sucht HomeIntent den Namen ohne „Radio“ als Radiosender. So
+gewinnt ein tatsächlich vorhandener Sender `Radio Bob`, während `Radio Energy`
+den eindeutig belegten Radiosender `ENERGY` erreichen kann. Es gibt keine fest eingebaute Senderliste.
 
 Mehrere exakte Treffer, etwa ein Künstler und ein Titel mit demselben Namen,
 führen zu einer nach Medientyp deduplizierten Rückfrage. Mehrere Alben gleichen
@@ -174,6 +204,22 @@ anlegen und einen lokalen Testprovider mit lokalen Testmedien verwenden. Dann:
    auseinanderhalten und darf keinen Rollback behaupten.
 6. Player-Rückfrage, Ortskorrektur, Abbruch und unabhängigen Themenwechsel wie
    oben beschrieben prüfen.
+
+Für die Lautsprecherauswahl zwei freigegebene Player in verschiedenen Bereichen
+einer separaten Testinstallation verwenden. Einen bekannten Radiosender und die
+folgenden Beispielnamen bei Bedarf durch die Testdaten ersetzen.
+
+| Vorbereitung und Befehl | Erwartetes Ergebnis |
+| --- | --- |
+| Ein Player hat den Alias „Nord-Box“, der andere „Nord“. „Spiele den Sender WDR zwei auf Nord Box.“ | Der Ton kommt nur aus der Nord-Box. Im Wiedergabeaufruf steht deren Entity-ID. |
+| Beide Player haben den Alias „Nord-Box“, einer steht in der Küche. „Spiele den Sender WDR zwei auf Nord Box.“ | HomeIntent nennt beide Bereiche. Vor der Antwort gibt es keine Music-Assistant-Suche oder Wiedergabe. Auf „In der Küche“ startet nur der Player in der Küche. |
+| „Spiele den Sender WDR zwei auf West Box.“ Der Name ist in der Testinstallation unbekannt. | Die Antwort nennt „West Box“. Beide Player bleiben stumm und es gibt keinen Music-Assistant-Aufruf. |
+| Der einzige Player mit Alias „Nord-Box“ ist nicht verfügbar. „Spiele den Sender WDR zwei auf Nord Box.“ | HomeIntent meldet die Nichtverfügbarkeit. Der andere Player bleibt stumm. |
+
+Vor jedem Fall beide Player stoppen. Für die Abnahme den gesprochenen Befehl,
+die Antwort, die angesprochene Entity-ID und den tatsächlich hörbaren Player
+festhalten. Bei den Fehlerfällen zusätzlich prüfen, ob eine Suche oder ein
+Wiedergabeaufruf erfolgte.
 
 Private URLs, Tokens und vollständige Serviceantworten gehören nicht ins Log.
 
