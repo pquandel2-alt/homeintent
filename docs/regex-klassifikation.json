@@ -4858,7 +4858,7 @@
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::c9059cdfb9",
+   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::46d598c269",
    "datei": "custom_components/homeintent/proactive_session.py",
    "bereich": "classify_proposal_reply",
    "klasse": "STRUCTURAL",

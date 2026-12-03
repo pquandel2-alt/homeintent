@@ -108,7 +108,7 @@ def test_reply_classification(text, choice, minutes):
     "Lösche alle Timer.", "Mach das Licht an", "Ja und mach auch das Licht im Flur an bitte jetzt sofort",
     "Nudeln", "egal", "ohne Namen", "Erinnere mich morgen an den Müll", "Wie spät ist es?",
     "In -5 Minuten.", "In − 5 Minuten.", "Frag mich in -1000 Stunden nochmal.",
-    "In −٥ Minuten.",
+    "In −٥ Minuten.", "In ﹣5 Minuten.", "In ﹢+5 Minuten.",
     "In -+5 Minuten.", "In ++5 Minuten.", "In − ＋ ٥ Minuten.",
     "In –5 Minuten.", "In — 5 Minuten.", "In －５ Minuten.",
     "In ²5 Minuten.", "In 5² Minuten.", "In ½5 Stunden.",
@@ -116,7 +116,7 @@ def test_reply_classification(text, choice, minutes):
     "In 5% Minuten.", "In 2 ％ h.", "In ٥٪min.",
     "In fünfmin.", "Schalte in 15min das Licht aus.",
     "Schalte in 2h das Licht aus.", "In -2h.", "In 1,5h.",
-    "In einer halben Stunde das Licht ausschalten."
+    "In einer halben Stunde das Licht ausschalten.",
     "In einer Viertelstunde das Licht ausschalten.",
     "In anderthalb Stunden das Licht ausschalten.",
     "Nein, in 20 Minuten das Licht ausschalten.",
