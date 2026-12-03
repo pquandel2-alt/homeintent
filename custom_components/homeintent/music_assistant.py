@@ -431,8 +431,8 @@ async def async_resolve_music_assistant(
             return MusicAssistantResolution(
                 None,
                 f"{player.friendly_name} ist kein eindeutig erkannter Music-Assistant-Player; "
-                "ich habe nichts gestartet. Bitte nenne den Lautsprecher so, wie er "
-                "in Music Assistant heißt.",
+                "ich habe nichts gestartet. Bitte nenne den Namen oder Alias "
+                "des Music-Assistant-Players in Home Assistant.",
             )
         return None
 

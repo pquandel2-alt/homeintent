@@ -121,13 +121,14 @@ def test_explicit_native_sonos_name_links_to_unique_ma_player_in_same_area(monke
         assert turn.calls[-1][2]["entity_id"] == ma_player.entity_id
 
 
-def test_native_player_does_not_redirect_radio_to_an_unrelated_room_player(monkeypatch):
+@pytest.mark.parametrize("target", ["Kompaktbox", "Kleine Box"])
+def test_native_player_does_not_redirect_radio_to_an_unrelated_room_player(monkeypatch, target):
     native = _studio_player(
         entity_id="media_player.studio_tv",
         integration="androidtv",
         config_entry_id=None,
     )
-    ma_player = _studio_player(friendly_name="Kompaktbox", aliases=())
+    ma_player = _studio_player(friendly_name="Kompaktbox", aliases=("Kleine Box",))
     house = HouseConversation(monkeypatch, entities=[native, ma_player])
     house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
     house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
@@ -139,9 +140,9 @@ def test_native_player_does_not_redirect_radio_to_an_unrelated_room_player(monke
 
     assert not turn.calls
     assert "kein eindeutig erkannter Music-Assistant-Player" in turn.speech
-    assert "wie er in Music Assistant heißt" in turn.speech
+    assert "Namen oder Alias des Music-Assistant-Players in Home Assistant" in turn.speech
 
-    retry = house.say("Spiele den Sender 1live auf Kompaktbox")
+    retry = house.say(f"Spiele den Sender 1live auf {target}")
     assert retry.calls[-1][:2] == ("music_assistant", "play_media")
     assert retry.calls[-1][2]["entity_id"] == ma_player.entity_id
 
