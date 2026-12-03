@@ -447,8 +447,10 @@ def _compile_measurement_query(
                 ("unten", "unten"),
                 ("im oberen stock", "oben"),
                 ("im oberen stockwerk", "oben"),
+                ("auf der oberen etage", "oben"),
                 ("im unteren stock", "unten"),
                 ("im unteren stockwerk", "unten"),
+                ("auf der unteren etage", "unten"),
             )
             matching_phrases = [
                 (phrase, level) for phrase, level in floor_phrases

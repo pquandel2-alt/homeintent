@@ -149,6 +149,7 @@ def test_room_temperature_respects_an_additional_relative_floor(engine):
         "Wie warm ist es im Schlafzimmer oben?",
         "Wie warm ist es im oberen Stock im Schlafzimmer?",
         "Wie warm ist es im Schlafzimmer im oberen Stockwerk?",
+        "Wie warm ist es auf der oberen Etage im Schlafzimmer?",
     ):
         result = engine.match(question, entities)
         assert result is not None, question
@@ -158,6 +159,7 @@ def test_room_temperature_respects_an_additional_relative_floor(engine):
     for text in (
         "Wie warm ist es unten im Schlafzimmer?",
         "Wie warm ist es im unteren Stock im Schlafzimmer?",
+        "Wie warm ist es auf der unteren Etage im Schlafzimmer?",
         "Wie warm ist es oben im unteren Stock im Schlafzimmer?",
         "Wie warm ist es oben und unten im Schlafzimmer?",
         "Wie warm ist es oben und im Schlafzimmer?",
@@ -166,6 +168,7 @@ def test_room_temperature_respects_an_additional_relative_floor(engine):
         "Wie warm ist es im Schlafzimmer sowie oben?",
         "Wie warm ist es oben beziehungsweise im Schlafzimmer?",
         "Wie warm ist es im oberen Stock oder im Schlafzimmer?",
+        "Wie warm ist es auf der oberen Etage oder im Schlafzimmer?",
     ):
         assert engine.match(text, entities) is None
 
@@ -192,6 +195,14 @@ def test_room_temperature_requires_both_room_and_floor_to_match(engine):
     assert lower is not None
     assert lower.command.entities == (downstairs,)
     assert lower.plan is None
+
+    lower_etage = engine.match(
+        "Wie warm ist es im Schlafzimmer auf der unteren Etage?",
+        [*entities, elsewhere, downstairs],
+    )
+    assert lower_etage is not None
+    assert lower_etage.command.entities == (downstairs,)
+    assert lower_etage.plan is None
 
 
 def test_battery_query_with_masculine_article(engine):
