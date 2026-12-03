@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Sequence
 
@@ -107,16 +107,51 @@ _TYPE_PREFIXES = {
 }
 _POSSESSIVES = frozenset({"mein", "meine", "meinen"})
 
+_QUOTE_ENDS = {'"': '"', "„": "“", "“": "”", "»": "«", "«": "»"}
 
-def _surface_words(text: str) -> tuple[str, ...]:
-    """Split an alias command without encoding a sentence-shaped pattern."""
+
+def _surface_words(text: str) -> tuple[tuple[str, ...], set[int]]:
+    """Keep quoted words available for literal names but mark their positions."""
     cleaned = text.strip().rstrip(".!?").strip()
-    return tuple(word.strip(" \"'„“") for word in cleaned.split() if word.strip(" \"'„“"))
+    words: list[str] = []
+    quoted: set[int] = set()
+    closing_quote = ""
+    quote_start = 0
+    for token in cleaned.split():
+        if not closing_quote:
+            closing_quote = _QUOTE_ENDS.get(token[0], "")
+            if closing_quote:
+                quote_start = len(words)
+                token = token[1:]
+        if closing_quote:
+            word = token.removesuffix(closing_quote)
+            if word:
+                quoted.add(len(words))
+                words.append(word)
+            if token.endswith(closing_quote):
+                if len(words) == quote_start:
+                    return (), set()
+                closing_quote = ""
+        else:
+            word = token.strip(" \"'„“")
+            if word:
+                words.append(word)
+    return ((), set()) if closing_quote else (tuple(words), quoted)
+
+
+def _media_types_in(words: Sequence[str]) -> set[str]:
+    """Collect the distinct media types explicitly named in the alias."""
+    canonical = {normalize_for_compare(word) for word in words}
+    return {
+        media_type
+        for media_type, markers in _TYPE_PREFIXES.items()
+        if canonical & markers
+    }
 
 
 def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
     """Recognize only explicit create/delete language; never fuzzy teaching."""
-    words = _surface_words(text)
+    words, quoted = _surface_words(text)
     canonical = tuple(normalize_for_compare(word) for word in words)
     if not words:
         return None
@@ -138,33 +173,63 @@ def parse_media_alias_request(text: str) -> MediaAliasRequest | None:
         start = 1
     else:
         return None
-    separators = [index for index in range(start, len(words)) if canonical[index] == "als"]
+    separators = [
+        index for index in range(start, len(words))
+        if canonical[index] == "als" and index not in quoted
+    ]
     if len(separators) != 1:
         return None
     separator = separators[0]
     item_words = list(words[start:separator])
+    if not item_words:
+        return None
     instance_hint = None
     item_canonical = [normalize_for_compare(word) for word in item_words]
     scope_indexes = [
         index for index, word in enumerate(item_canonical)
-        if word in {"fuer", "auf", "im"} and index >= 2
+        if word in {"fuer", "auf", "im"}
+        and (index >= 2 or (index == 1 and start in quoted))
+        and start + index not in quoted
     ]
     if scope_indexes:
         scope = scope_indexes[-1]
         instance_hint = " ".join(item_words[scope + 1:]).strip()
+        if not instance_hint:
+            return None
         item_words = item_words[:scope]
-    alias_words = words[separator + 1:]
-    if alias_words and normalize_for_compare(alias_words[0]) in _POSSESSIVES:
-        alias_words = alias_words[1:]
+    alias_start = separator + 1
+    if (
+        alias_start < len(words)
+        and alias_start not in quoted
+        and canonical[alias_start] in _POSSESSIVES
+    ):
+        alias_start += 1
+    alias_words = words[alias_start:]
     item = " ".join(item_words)
     alias = " ".join(alias_words)
     if not (2 <= len(alias) <= 80) or normalize_for_compare(item) == normalize_for_compare(alias):
         return None
-    item_head = normalize_for_compare(item_words[0]) if item_words else ""
-    media_type = next(
-        (candidate for candidate, prefixes in _TYPE_PREFIXES.items() if item_head in prefixes),
-        None,
-    )
+    item_type = None
+    if start not in quoted:
+        item_head = normalize_for_compare(item_words[0])
+        item_type = next(
+            (candidate for candidate, prefixes in _TYPE_PREFIXES.items() if item_head in prefixes),
+            None,
+        )
+    alias_types = _media_types_in([
+        word for index, word in enumerate(alias_words, start=alias_start)
+        if index not in quoted
+    ])
+    if len(alias_types) > 1:
+        return None
+    alias_type = next(iter(alias_types), None)
+    if item_type is not None and alias_type is not None and item_type != alias_type:
+        return None
+    # Natural German often puts the type in the personal name rather than in
+    # the canonical library title: ``Hitradio ... als meinen 90er Sender``.
+    # The explicit type noun still keeps this parser out of generic "save X"
+    # procedures, while the exact MA lookup below remains unchanged.
+    media_type = item_type or alias_type
     if media_type is None:
         return None
     return MediaAliasRequest("create", alias, item, media_type, instance_hint)
@@ -180,7 +245,7 @@ def _ma_candidates(entities: Sequence[EntitySnapshot]) -> tuple[MusicAssistantIn
             str(entity.config_entry_id),
         )
         for entity in entities
-        if entity.integration == DOMAIN and entity.config_entry_id
+        if entity.domain == "media_player" and entity.integration == DOMAIN and entity.config_entry_id
     )
 
 
@@ -214,6 +279,8 @@ def resolve_music_assistant_instance(
         if len(explicit) == 1:
             chosen = explicit[0]
             return MusicAssistantInstanceResolution(chosen.config_entry_id, chosen.player_entity_id)
+        if explicit:
+            return MusicAssistantInstanceResolution(None, None, explicit)
         wanted = normalize_for_compare(request.instance_hint)
         in_room = tuple(
             candidate for candidate in candidates
@@ -222,7 +289,7 @@ def resolve_music_assistant_instance(
         if len(in_room) == 1:
             chosen = in_room[0]
             return MusicAssistantInstanceResolution(chosen.config_entry_id, chosen.player_entity_id)
-        return MusicAssistantInstanceResolution(None, None, explicit or in_room or candidates)
+        return MusicAssistantInstanceResolution(None, None, in_room or candidates)
     if satellite_area_id:
         local = tuple(candidate for candidate in candidates if candidate.area_id == satellite_area_id)
         if len(local) == 1:
@@ -247,21 +314,13 @@ def select_music_assistant_instance(
         and entity.integration == DOMAIN
         and entity.config_entry_id == offered[entity.entity_id].config_entry_id
     ]
-    wanted = normalize_for_compare(text.strip().rstrip(".!?"))
-    matches = [
-        entity for entity in live
-        if wanted in {
-            normalize_for_compare(entity.friendly_name),
-            normalize_for_compare(entity.area_name or ""),
-            normalize_for_compare(entity.entity_id),
-            *(normalize_for_compare(alias) for alias in entity.aliases),
-        }
-    ]
-    if len(matches) != 1:
+    if len(live) != len(offered):
+        return MusicAssistantInstanceResolution(None, None)
+    hint = text.strip().rstrip(".!?").strip()
+    if not hint:
         return MusicAssistantInstanceResolution(None, None, pending.candidates)
-    chosen = matches[0]
-    return MusicAssistantInstanceResolution(
-        str(chosen.config_entry_id), chosen.entity_id
+    return resolve_music_assistant_instance(
+        replace(pending.request, instance_hint=hint), live, satellite_area_id=None,
     )
 
 
@@ -277,12 +336,28 @@ class MediaAliasStore:
         raw = await self._hass.async_add_executor_job(self._read, self._path)
         return tuple(self._decode(item) for item in raw)
 
-    async def async_find_owned(self, alias: str, owner_user_id: str) -> MediaAlias | None:
-        wanted = normalize_for_compare(alias)
+    async def async_find_owned(
+        self,
+        alias: str,
+        owner_user_id: str,
+        *,
+        media_type: str | None = None,
+    ) -> MediaAlias | None:
+        wanted = {normalize_for_compare(alias)}
+        # The play parser deliberately removes a separate type marker from the
+        # free-text source (``mein 90er Sender`` -> source ``90er``, type
+        # ``radio``).  Recompose only closed type suffixes here so the locally
+        # persisted alias still has to match the complete spoken name exactly.
+        if media_type in _TYPE_PREFIXES:
+            wanted.update(
+                f"{normalize_for_compare(alias)} {marker}"
+                for marker in _TYPE_PREFIXES[media_type]
+            )
         matches = [
             item for item in await self.async_list()
             if item.owner_user_id == owner_user_id
-            and normalize_for_compare(item.alias) == wanted
+            and normalize_for_compare(item.alias) in wanted
+            and (media_type is None or item.media_type == media_type)
         ]
         if len(matches) > 1:
             raise ValueError("Der Medienalias ist im lokalen Speicher nicht eindeutig")
@@ -393,7 +468,11 @@ async def async_resolve_media_alias(
     if request.op != "play" or not request.source_words or owner_user_id is None:
         return None
     spoken_alias = " ".join(request.source_words)
-    alias = await MediaAliasStore(hass).async_find_owned(spoken_alias, owner_user_id)
+    alias = await MediaAliasStore(hass).async_find_owned(
+        spoken_alias,
+        owner_user_id,
+        media_type=request.media_type,
+    )
     if alias is None:
         return None
     target = resolve_media_player(
