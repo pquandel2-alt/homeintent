@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import gc
+import json
 from dataclasses import replace
 from pathlib import Path
+import subprocess
 import sys
 import weakref
 
@@ -67,6 +69,27 @@ def test_relative_gate_rejects_even_a_sevenfold_regression():
         ratio > MAX_COORDINATION_REGRESSION_RATIO
         for ratio in coordination_regression_ratios(regressed).values()
     )
+
+
+def test_benchmark_cli_reports_both_budget_failures_without_corrupting_json():
+    script = Path(__file__).resolve().parents[1] / "scripts" / "benchmark_v6_baseline.py"
+    result = subprocess.run(
+        [
+            sys.executable, str(script), "--pipeline", "understand",
+            "--scales", "20", "--iterations", "2", "--warmup", "0", "--json",
+            "--max-p95-ms", "0", "--max-coordination-ratio", "0",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+    assert result.returncode == 1, result.stderr
+    report = json.loads(result.stdout)
+    assert report["coordination_ratios"]["multi_clause_command"] > 0
+    assert "light_on (n=20): p95 " in result.stderr
+    assert "exceeds 0 ms" in result.stderr
+    assert "multi_clause_command (n=20): coordination ratio " in result.stderr
 
 
 def test_registry_name_cache_is_bounded_structural_and_retains_no_snapshots():
