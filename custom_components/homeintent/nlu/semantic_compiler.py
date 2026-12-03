@@ -13,10 +13,12 @@ compiler is the safe fallback for natural paraphrases and free word order.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, replace
 
 from ..areas import AreaSnapshot
+from ..device_health import battery_percentage, format_battery_percentage, has_multiple_battery_thresholds
 from ..entities import (
     EntityIndex,
     EntitySnapshot,
@@ -567,12 +569,21 @@ def _compile_comparison_query(
         domains = {"sensor"}
     if not domains and re.search(r"\b(?:räume?|heizungen?|thermostate?)\b", text, re.I):
         domains = {"climate"}
-    threshold_match = re.search(r"\b\d+(?:[,.]\d+)?\b", text)
+    if "battery" in properties:
+        if has_multiple_battery_thresholds(text):
+            return None
+        threshold_match = re.search(r"(?<![\w.,+−-])[+−-]?\d+(?:[,.]\d+)?\s*(?=prozent\b|%)", text, re.I)
+        if threshold_match and text[:threshold_match.start()].rstrip().endswith(("+", "−", "-")):
+            return None
+    else:
+        threshold_match = re.search(r"(?<!\w)[−-]?\d+(?:[,.]\d+)?\b", text)
     if len(comparators) != 1 or len(domains) != 1 or threshold_match is None:
         return None
     comparator = str(next(iter(comparators)))
     domain = next(iter(domains))
-    threshold = float(threshold_match.group(0).replace(",", "."))
+    threshold = float(threshold_match.group(0).replace("−", "-").replace(",", "."))
+    if not math.isfinite(threshold):
+        return None
     has_percent = re.search(r"(?:prozent|%)", text, re.I) is not None
     has_temperature = "temperature" in properties
     has_battery = "battery" in properties
@@ -605,10 +616,9 @@ def _compile_comparison_query(
         return None
 
     def current_value(entity: EntitySnapshot) -> float | None:
+        if domain == "sensor":
+            return battery_percentage(entity)
         raw = (
-            entity.state
-            if domain == "sensor"
-            else
             entity.attributes.get("current_temperature")
             if domain == "climate"
             else entity.attributes.get("current_position")
@@ -623,27 +633,50 @@ def _compile_comparison_query(
             return None
         return value / 255 * 100 if domain == "light" else value
 
-    matches = [
-        entity for entity in candidates
-        if (value := current_value(entity)) is not None and predicate(value)
-    ]
+    matches: list[tuple[EntitySnapshot, float]] = []
+    unreadable_count = 0
+    for entity in candidates:
+        value = current_value(entity)
+        if value is None:
+            unreadable_count += 1
+        elif predicate(value):
+            matches.append((entity, value))
     if not matches:
-        if not candidates or not empty_answer:
+        if not empty_answer or (not candidates and domain != "sensor"):
             return None
-        # A grounded empty answer: the kind exists here, none passes.
+        # A grounded empty answer for a recognized comparison.
         noun = {"light": "Lichter", "cover": "Rollläden", "climate": "Räume", "sensor": "Batterien"}[domain]
         relation = {
             "lt": "unter", "gt": "über", "lte": "höchstens", "gte": "mindestens",
         }[comparator]
         unit = "Grad" if has_temperature else "Prozent"
         spoken = f"{threshold:g}".replace(".", ",")
+        if domain == "sensor":
+            spoken = format_battery_percentage(threshold)
+        missing_readings = unreadable_count if domain == "sensor" else 0
+        if missing_readings:
+            noun = "Batterien mit gültigem Messwert"
+        place = ""
         if location is not None:
             from .german_morphology import dative_location_phrase
 
             place = dative_location_phrase(location[0])
-            answer = f"{place[:1].upper()}{place[1:]} liegen gerade keine {noun} {relation} {spoken} {unit}."
+            place = place[:1].upper() + place[1:]
+        if not candidates:
+            answer = f"{place} sehe ich keinen freigegebenen Batteriesensor." if place else (
+                "Ich sehe keinen freigegebenen Batteriesensor."
+            )
+        elif missing_readings == len(candidates):
+            answer = f"{place} meldet gerade keine Batterie einen gültigen Wert." if place else (
+                "Keine der erfassten Batterien meldet gerade einen gültigen Wert."
+            )
+        elif place:
+            answer = f"{place} liegen gerade keine {noun} {relation} {spoken} {unit}."
         else:
             answer = f"Gerade liegen keine {noun} {relation} {spoken} {unit}."
+        if 0 < missing_readings < len(candidates):
+            missing_noun = "Batterien" if missing_readings > 1 else "Batterie"
+            answer += f" {missing_readings} {missing_noun} ohne gültigen Messwert."
         return ParseResult(
             frame=SemanticFrame(
                 intent="HassQueryComparison",
@@ -656,6 +689,8 @@ def _compile_comparison_query(
             resolved_entities=[],
             response_text=answer,
         )
+    if domain == "sensor":
+        matches.sort(key=lambda item: item[1])
     return ParseResult(
         frame=SemanticFrame(
             intent="HassGetState" if domain == "sensor" else "HassQueryComparison",
@@ -673,7 +708,7 @@ def _compile_comparison_query(
             action=SemanticAction.QUERY,
             quantity=SemanticQuantity.all(),
         ),
-        resolved_entities=matches,
+        resolved_entities=[entity for entity, _ in matches],
     )
 
 
@@ -686,8 +721,15 @@ def empty_comparison_answer(text: str, entities: list[EntitySnapshot]) -> str | 
     from .normalize import normalize
 
     normalized = normalize(text)
+    analysis = analyse_semantics(normalized)
+    if (
+        "battery" in analysis.values(SemanticKind.PROPERTY)
+        and analysis.values(SemanticKind.COMPARATOR)
+        and has_multiple_battery_thresholds(normalized)
+    ):
+        return "Bitte nenne genau eine Prozentschwelle für die Batterien."
     result = _compile_comparison_query(
-        normalized, entities, analyse_semantics(normalized), empty_answer=True
+        normalized, entities, analysis, empty_answer=True
     )
     return result.response_text if result is not None and not result.resolved_entities else None
 

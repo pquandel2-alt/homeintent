@@ -18,6 +18,8 @@ afternoon when the hour is 1-11.
 
 from __future__ import annotations
 
+import math
+
 __all__ = ("normalize_clock_expressions", "split_relative_delay")
 
 _HOURS = {
@@ -39,13 +41,13 @@ _AFTERNOON = frozenset({"abends", "nachmittags", "abend", "nachmittag"})
 
 
 def _hour(word: str) -> int | None:
-    if word.isdigit() and 0 <= int(word) <= 24:
+    if len(word) <= 2 and word.isdecimal() and 0 <= int(word) <= 24:
         return int(word)
     return _HOURS.get(word)
 
 
 def _minute(word: str) -> int | None:
-    if word.isdigit() and 0 <= int(word) < 60:
+    if len(word) <= 2 and word.isdecimal() and 0 <= int(word) < 60:
         return int(word)
     return _MINUTES.get(word)
 
@@ -54,13 +56,16 @@ def _digit_clock(word: str) -> tuple[int, int] | None:
     """"18:30" / "18.30" as one token."""
     for separator in (":", "."):
         hour, found, minute = word.partition(separator)
-        if found and hour.isdigit() and minute.isdigit() and len(minute) == 2:
+        if (
+            found and len(hour) <= 2 and hour.isdecimal()
+            and len(minute) == 2 and minute.isdecimal()
+        ):
             if int(hour) <= 24 and int(minute) < 60:
                 return int(hour), int(minute)
     return None
 
 
-def _read(words: list[str], start: int) -> tuple[int, int, int] | None:
+def _read(words: list[str], start: int, *, normalize_whole_hours: bool) -> tuple[int, int, int] | None:
     """Read one clock expression at ``start``: (hour, minute, token count)."""
     index = start
     offset = 0
@@ -119,12 +124,14 @@ def _read(words: list[str], start: int) -> tuple[int, int, int] | None:
         if spoken is not None and not duration:
             minute, index = spoken, index + 1
     if minute == 0:
-        return None  # "um sieben Uhr" is already understood everywhere
+        qualified_digit_hour = len(anchor) <= 2 and index < len(words) and words[index] in _AFTERNOON
+        if not (normalize_whole_hours and (anchor in _HOURS or qualified_digit_hour)):
+            return None
     return hour, minute, index - start
 
 
-def normalize_clock_expressions(text: str) -> str:
-    """Rewrite spoken clock times after a time preposition to ``H:MM``."""
+def normalize_clock_expressions(text: str, *, normalize_whole_hours: bool = False) -> str:
+    """Rewrite spoken clock times to ``H:MM``, including whole-hour words and qualified digits if requested."""
     if not text:
         return text
     raw = text.split(" ")
@@ -135,7 +142,7 @@ def normalize_clock_expressions(text: str) -> str:
     while index < len(raw):
         output.append(raw[index])
         if words[index] in _PREPOSITIONS and index + 1 < len(raw):
-            reading = _read(words, index + 1)
+            reading = _read(words, index + 1, normalize_whole_hours=normalize_whole_hours)
             if reading is not None:
                 hour, minute, count = reading
                 end = index + 1 + count
@@ -161,7 +168,7 @@ def _amount(words: list[str], index: int) -> tuple[float, int] | None:
     if index + 1 >= len(words):
         return None
     word = words[index]
-    value: float | None = float(word) if word.isdigit() else _AMOUNTS.get(word)
+    value: float | None = float(word) if word.isdecimal() else _AMOUNTS.get(word)
     count = 1
     if word in {"einer", "eine"} and words[index + 1] in {"halben", "halbe"}:
         value, count = 0.5, 2
@@ -198,7 +205,7 @@ def split_relative_delay(text: str) -> tuple[str, int] | None:
         command = " ".join(part for part in rest if part).strip(" ,")
         if tail and not command.endswith(tail):
             command += tail
-        if not command or int(seconds) <= 0:
+        if not command or not math.isfinite(seconds) or seconds < 1:
             return None
         return command, int(seconds)
     return None
@@ -226,7 +233,7 @@ def wake_request(text: str) -> tuple[str, str] | None:
     for index, word in enumerate(words):
         if word == "um" and index + 1 < len(words) and clock is None:
             follower = words[index + 1]
-            if _digit_clock(follower) is not None or follower.isdigit() or follower in _HOURS:
+            if _digit_clock(follower) is not None or follower.isdecimal() or follower in _HOURS:
                 clock = f"um {raw[index + 1].strip('.,!?;:')} Uhr"
         if word == "mit" and index + 1 < len(words) and not instrument:
             for part in raw[index + 1:]:

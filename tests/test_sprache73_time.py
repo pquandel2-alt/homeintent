@@ -114,3 +114,26 @@ def test_wake_request_with_light_uses_the_speakers_room(monkeypatch, tmp_path):
 def test_wake_request_without_room_asks(monkeypatch):
     turn = HouseConversation(monkeypatch).say("Weck mich um sieben mit Licht.")
     assert turn.calls == [] and "welchem Raum" in turn.speech
+
+
+@pytest.mark.parametrize("clock", ["um ⁷ Uhr", "um 7 Uhr ³⁰", "um ⁷:30 Uhr"])
+def test_clock_normalizer_leaves_non_decimal_digits_unchanged(clock):
+    assert normalize_clock_expressions(clock, normalize_whole_hours=True) == clock
+
+
+def test_delay_parser_ignores_non_decimal_digits():
+    assert split_relative_delay("Schalte in ² Minuten das Licht aus") is None
+
+
+def test_wake_parser_ignores_non_decimal_digits():
+    assert wake_request("Weck mich um ⁷ Uhr mit dem Radio") is None
+
+
+@pytest.mark.parametrize("clock", ["um " + "9" * 5000 + " Uhr", "um 7 Uhr " + "9" * 5000], ids=["hour", "minute"])
+def test_clock_normalizer_leaves_oversized_fields_unchanged(clock):
+    assert normalize_clock_expressions(clock, normalize_whole_hours=True) == clock
+
+
+@pytest.mark.parametrize("digits", [400, 308])
+def test_delay_parser_rejects_nonfinite_seconds(digits):
+    assert split_relative_delay(f"Schalte in {'9' * digits} Stunden das Licht aus") is None

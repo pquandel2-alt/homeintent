@@ -153,19 +153,20 @@ async def async_weekly_facts(
     read_rows: RowReader = async_read_state_rows, findings: Sequence[str] = (),
 ) -> WeeklyFacts:
     """The facts of the weekly report, read now."""
-    from .device_health import LOW_BATTERY_PERCENT, battery_entities, device_entities
+    from .device_health import LOW_BATTERY_PERCENT, battery_entities, battery_percentage, device_entities
     from .energy_query import EnergyQuery, consumption_kwh, sources_for
     from .history_query import async_read_numeric_samples, recorder_loaded
 
-    batteries: list[tuple[str, float]] = []
-    for entity in battery_entities(entities):
-        try:
-            value = float(entity.state)
-        except (TypeError, ValueError):
-            continue
-        if 0 <= value < LOW_BATTERY_PERCENT:
-            batteries.append((entity.friendly_name, value))
-    batteries.sort(key=lambda item: item[1])
+    battery_sensors = battery_entities(entities)
+    readings = [
+        (entity.friendly_name, value)
+        for entity in battery_sensors
+        if (value := battery_percentage(entity)) is not None
+    ]
+    batteries = sorted(
+        ((name, value) for name, value in readings if value < LOW_BATTERY_PERCENT),
+        key=lambda item: item[1],
+    )
     unavailable = tuple(sorted(entity.friendly_name for entity in device_entities(entities)
                                if entity.state == "unavailable"))
     start = now - timedelta(days=7)
@@ -187,6 +188,8 @@ async def async_weekly_facts(
     return WeeklyFacts(
         tuple(batteries), unavailable, energy, source,
         tuple(sorted(fired.items(), key=lambda item: (-item[1], item[0]))[:8]), tuple(findings), recorder,
+        battery_readings_missing=not readings,
+        batteries_without_reading=len(battery_sensors) - len(readings),
     )
 
 
