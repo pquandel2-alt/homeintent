@@ -437,9 +437,40 @@ def _compile_measurement_query(
         area_id = floor_id = None
         matched = [named_entity]
     else:
-        if _has_unexplained_meaning(analysis, (location[0],)):
-            return None
         area_id, floor_id = location[1], location[2]
+        if _has_unexplained_meaning(analysis, (location[0],)):
+            if canonical != "temperature" or area_id is None:
+                return None
+            spoken_words = " " + " ".join(_TOKEN_RE.findall(text.casefold())) + " "
+            floor_phrases = (
+                ("oben", "oben"),
+                ("unten", "unten"),
+                ("im oberen stock", "oben"),
+                ("im oberen stockwerk", "oben"),
+                ("auf der oberen etage", "oben"),
+                ("im unteren stock", "unten"),
+                ("im unteren stockwerk", "unten"),
+                ("auf der unteren etage", "unten"),
+            )
+            matching_phrases = [
+                (phrase, level) for phrase, level in floor_phrases
+                if f" {phrase} " in spoken_words
+            ]
+            if len(matching_phrases) != 1:
+                return None
+            phrase, relative_floor = matching_phrases[0]
+            if _has_unexplained_meaning(analysis, (location[0], phrase)):
+                return None
+            if any(
+                f" {phrase} {conjunction} " in spoken_words
+                or f" {conjunction} {phrase} " in spoken_words
+                for conjunction in ("und", "oder", "sowie", "beziehungsweise")
+            ):
+                return None
+            resolved_floor = resolve_semantic_location(relative_floor, entities, world_model)
+            if resolved_floor is None or resolved_floor[2] is None:
+                return None
+            floor_id = resolved_floor[2]
         matched = [
             entity
             for entity in entities
