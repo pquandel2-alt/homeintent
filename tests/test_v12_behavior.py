@@ -699,10 +699,15 @@ def test_snooze_expiry_with_garage_still_open_asks_again(tmp_path, answer, minut
 
     async def scenario():
         await _open_garage(world)
-        invalid = await world.engine.async_handle_reply(
-            "In -2h.", user_id="philipp", device_id="dev_living", is_admin=True,
-        )
-        assert invalid is None
+        situation_key = "entry_left_open:cover.garage"
+        situation = world.engine.situations.get(situation_key)
+        assert situation is not None
+        for invalid_answer in ("In -2h.", "In %5 Minuten.", "In 5% Minuten."):
+            invalid = await world.engine.async_handle_reply(
+                invalid_answer, user_id="philipp", device_id="dev_living", is_admin=True,
+            )
+            assert invalid is None
+            assert world.engine.situations.get(situation_key) == situation
         reply = await world.engine.async_handle_reply(
             answer, user_id="philipp", device_id="dev_living", is_admin=True,
         )
