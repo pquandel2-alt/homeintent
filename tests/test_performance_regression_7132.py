@@ -127,6 +127,27 @@ def test_benchmark_cli_rejects_empty_or_nonpositive_scales(value):
     assert not result.stdout
 
 
+@pytest.mark.parametrize(
+    ("option", "value", "message"),
+    [
+        ("--iterations", "0", "must be positive"),
+        ("--iterations", "-1", "must be positive"),
+        ("--warmup", "-1", "must be non-negative"),
+    ],
+)
+def test_benchmark_cli_rejects_invalid_iteration_counts(option, value, message):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "benchmark_v6_baseline.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--scales", "20", "--iterations", "2", option, value],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 2, result.stderr
+    assert f"{option} {message}" in result.stderr
+    assert not result.stdout
+
+
 def test_registry_name_cache_is_bounded_structural_and_retains_no_snapshots():
     _cached_names.cache_clear()
     entities = house_entities()

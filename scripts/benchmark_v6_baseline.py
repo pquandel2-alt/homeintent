@@ -513,9 +513,13 @@ if __name__ == "__main__":
         ),
     )
     args = parser.parse_args()
+    if args.iterations < 1:
+        parser.error("--iterations must be positive")
+    if args.warmup < 0:
+        parser.error("--warmup must be non-negative")
     SCALES[:] = args.scales
-    ITERATIONS = max(1, args.iterations)
-    WARMUP_ITERATIONS = max(0, args.warmup)
+    ITERATIONS = args.iterations
+    WARMUP_ITERATIONS = args.warmup
     PIPELINE = args.pipeline
     construction_stats, results = run_all()
     coordination_ratios = coordination_regression_ratios(results)
