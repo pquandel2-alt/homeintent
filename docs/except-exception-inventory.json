@@ -1149,7 +1149,7 @@
     {
       "id": "custom_components/homeintent/report_runtime.py::async_monitor_findings::1",
       "path": "custom_components/homeintent/report_runtime.py",
-      "line": 202,
+      "line": 203,
       "scope": "async_monitor_findings",
       "caught": "Exception",
       "classification": "FALLBACK",
