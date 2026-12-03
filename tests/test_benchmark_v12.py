@@ -7,6 +7,8 @@ import sys
 
 import pytest
 
+from scripts import benchmark_v12
+
 
 def _run_cli(tmp_path, *args):
     script = Path(__file__).resolve().parents[1] / "scripts" / "benchmark_v12.py"
@@ -28,6 +30,21 @@ def test_v12_benchmark_removes_storage_when_a_budget_fails(tmp_path):
     assert result.returncode == 1, result.stderr
     assert "event_storm_1000:" in result.stdout
     assert "budget=0 ms" in result.stdout
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_v12_benchmark_removes_storage_when_measurement_raises(tmp_path, monkeypatch):
+    async def fail_after_writing(_args, storage_path):
+        storage_path.write_text("{}", encoding="utf-8")
+        raise RuntimeError("measurement failed")
+
+    monkeypatch.setattr(benchmark_v12.tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(benchmark_v12, "_run", fail_after_writing)
+    monkeypatch.setattr(sys, "argv", ["benchmark_v12.py"])
+
+    with pytest.raises(RuntimeError, match="measurement failed"):
+        benchmark_v12.main()
+
     assert list(tmp_path.iterdir()) == []
 
 
