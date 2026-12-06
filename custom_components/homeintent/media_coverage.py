@@ -110,6 +110,25 @@ class MediaCoverage:
         """Every semantically relevant word is explained by one reading."""
         return not self.residue and not self.coordinations and not self.conflicts
 
+    def unresolved_play_destination(self, text: str) -> str | None:
+        """Return a trailing destination phrase containing unexplained words."""
+        if self.operation != "play" or not self.residue or self.conflicts or self.coordinations:
+            return None
+        source = self.of("source")
+        if not source:
+            return None
+        source_end = source[-1].end
+        roles = {span.start: span.role for span in self.spans}
+        tokens = _word_tokens(text)
+        if any(token.start < source_end and token.start not in roles for token in tokens):
+            return None
+        tail = [token for token in tokens if token.start >= source_end]
+        if len(tail) < 2 or tail[0].canonical not in PLAY_NAME_STOPS:
+            return None
+        if any(roles.get(token.start) not in {None, "target", "place", "filler"} for token in tail[1:]):
+            return None
+        return text[tail[0].start:tail[-1].end]
+
 
 def _word_tokens(text: str) -> list[LanguageToken]:
     return [token for token in tokenize_language(text) if token.is_word or token.is_number]
@@ -202,6 +221,11 @@ def analyse_media_coverage(
         positions = overlapping(item.start, item.end)
         if positions and all(roles[index] == "source" for index in positions):
             continue  # part of the free-text name ("Spiel Radio Bob")
+        if item.genera == ("radio",) and any(
+            roles[index] == "source" and tokens[index].start == item.head
+            for index in positions
+        ):
+            continue  # the article in “das Radio Energy” is a filler
         if item.kind == "place":
             places += 1
             for index in positions:

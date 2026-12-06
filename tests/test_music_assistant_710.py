@@ -400,6 +400,18 @@ def test_missing_play_capability_never_even_searches():
     hass.services.async_call.assert_not_awaited()
 
 
+@pytest.mark.parametrize(("search", "play"), [(False, True), (True, False)])
+def test_radio_prefix_requires_both_music_assistant_actions(search, play):
+    hass = _hass(search=search, play=play)
+    request = parse_media_request("Spiele Radio Bob auf dem Wohnzimmer Lautsprecher.")
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None and result.plan is None
+    assert "Music Assistant ist nicht verfügbar" in result.spoken
+    hass.services.async_call.assert_not_awaited()
+
+
 def test_library_service_failure_is_reported_without_a_write():
     hass = _hass()
     hass.services.async_call.side_effect = HomeAssistantError("provider detail")
@@ -444,17 +456,19 @@ def test_library_search_timeout_is_bounded_and_never_builds_a_plan(monkeypatch):
     )
 
 
-def test_numeric_search_variants_share_one_timeout_budget(monkeypatch):
+@pytest.mark.parametrize("has_partial_match", [False, True])
+def test_numeric_search_variants_share_one_timeout_budget(monkeypatch, has_partial_match):
     import homeintent.music_assistant as adapter
 
     hass = _hass()
 
-    async def first_empty_then_block(_domain, _service, data, **_kwargs):
+    async def first_response_then_block(_domain, _service, data, **_kwargs):
         if data["name"] == "eins live":
-            return _response()
+            radio = [{"name": "1LIVE", "uri": "library://radio/one"}] if has_partial_match else []
+            return _response(radio=radio)
         await asyncio.Event().wait()
 
-    hass.services.async_call = AsyncMock(side_effect=first_empty_then_block)
+    hass.services.async_call = AsyncMock(side_effect=first_response_then_block)
     monkeypatch.setattr(adapter, "SEARCH_TIMEOUT_SECONDS", 0.01)
 
     result = _resolve(
@@ -1267,6 +1281,7 @@ def test_spoken_number_name_retries_with_a_bounded_numeric_variant(
     hass.services.async_call.side_effect = [
         _response(),
         _response(radio=[{"name": library_name, "uri": "library://radio/number"}]),
+        _response(),
     ]
     request = parse_media_request(
         f"Spiele {spoken_name} auf dem Wohnzimmer Lautsprecher."
@@ -1312,7 +1327,7 @@ def test_radio_prefix_falls_back_to_a_typed_exact_station_search():
     assert result.plan.data["media_id"] == "library://radio/energy"
     calls = hass.services.async_call.await_args_list
     assert calls[0].args[2]["name"] == "Radio Energy"
-    assert "media_type" not in calls[0].args[2]
+    assert calls[0].args[2]["media_type"] == "radio"
     assert calls[1].args[2]["name"] == "Energy"
     assert calls[1].args[2]["media_type"] == "radio"
 
@@ -1338,19 +1353,31 @@ def test_radio_prefix_fallback_shares_the_request_timeout(monkeypatch):
     assert hass.services.async_call.await_count == 2
 
 
-def test_exact_radio_prefixed_library_name_wins_without_fallback():
-    hass = _hass({
-        "radio": [{"name": "Radio Bob", "uri": "library://radio/bob"}],
-    })
+@pytest.mark.parametrize("station", ["Bob", "Radio Bob", None])
+@pytest.mark.parametrize("source", ["Radio Bob", "den Sender Radio Bob"])
+def test_radio_prefix_ignores_non_radio_namesakes(station, source):
+    hass = _hass(_response(
+        tracks=[{"name": "Radio Bob", "uri": "library://track/bob"}],
+        radio=[{"name": station, "uri": "library://radio/bob"}] if station else [],
+    ))
     request = parse_media_request(
-        "Spiele Radio Bob auf dem Wohnzimmer Lautsprecher."
+        f"Spiele {source} auf dem Wohnzimmer Lautsprecher."
     )
 
     result = _resolve(hass, request, [_player()], satellite_area_id="living")
 
-    assert result is not None and result.plan is not None
-    assert result.plan.data["media_id"] == "library://radio/bob"
-    assert hass.services.async_call.await_count == 1
+    assert result is not None
+    if station is None:
+        assert result.plan is None
+        assert 'Radiosender „Bob“ finde ich' in result.spoken
+    else:
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == "library://radio/bob"
+        assert result.plan.data["media_type"] == "radio"
+    names = ["Radio Bob"] if station == "Radio Bob" else ["Radio Bob", "Bob"]
+    calls = hass.services.async_call.await_args_list
+    assert [call.args[2]["name"] for call in calls] == names
+    assert all(call.args[2]["media_type"] == "radio" for call in calls)
 
 
 def test_duplicate_search_results_offer_every_media_type_once():
@@ -1462,3 +1489,452 @@ def test_new_transport_command_replaces_open_media_type_dialog(monkeypatch):
     stopped = house.say("Pausiere das Radio im Wohnzimmer.")
 
     assert stopped.calls[-1][:2] == ("media_player", "media_pause")
+
+
+@pytest.mark.parametrize("second_uri", ["library://radio/one", "library://radio/two"])
+def test_radio_number_spellings_check_all_matches_and_deduplicate(second_uri):
+    hass = _hass()
+    hass.services.async_call.side_effect = [
+        _response(),
+        _response(radio=[{"name": "1 Live", "uri": "library://radio/one"}]),
+        _response(radio=[{"name": "1LIVE", "uri": second_uri}]),
+    ]
+    request = parse_media_request("Spiele den Sender eins live im Wohnzimmer.")
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    if second_uri == "library://radio/one":
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == second_uri
+    else:
+        assert result.plan is None
+        assert "mehrere Einträge" in result.spoken
+    assert [call.args[2]["name"] for call in hass.services.async_call.await_args_list] == [
+        "eins live", "1 live", "1live",
+    ]
+
+
+@pytest.mark.parametrize("invalid_first", [False, True])
+@pytest.mark.parametrize("invalid_name", ["Radio Bob", "Radio Bobby"])
+def test_radio_search_does_not_hide_invalid_exact_matches(invalid_first, invalid_name):
+    valid = {"name": "Radio Bob", "uri": "library://radio/bob"}
+    invalid = {"name": invalid_name, "uri": "https://example.invalid/live"}
+    hass = _hass(_response(radio=[invalid, valid] if invalid_first else [valid, invalid]))
+    request = parse_media_request("Spiele Radio Bob im Wohnzimmer.")
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    if invalid_name == valid["name"]:
+        assert result.plan is None
+        assert "keine sichere Media-ID" in result.spoken
+    else:
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == valid["uri"]
+    assert hass.services.async_call.await_count == 1
+
+
+@pytest.mark.parametrize("library_name", ["Radio 2 東京", "Radio 2 大阪", "Radio 2"])
+def test_numeric_station_matching_preserves_non_ascii_letters(library_name):
+    hass = _hass(_response(radio=[{"name": library_name, "uri": "library://radio/2"}]))
+    request = parse_media_request(
+        "Spiele den Sender Radio zwei 東京 im Wohnzimmer.", [_player()]
+    )
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    if library_name == "Radio 2 東京":
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == "library://radio/2"
+    else:
+        assert result.plan is None
+        assert "finde ich" in result.spoken
+    assert all("東京" in call.args[2]["name"] for call in hass.services.async_call.await_args_list)
+
+
+@pytest.mark.parametrize(
+    ("spoken", "library_name", "matches"),
+    [
+        ("WDR eins zwei", "WDR 12", False),
+        ("WDR eins zwei", "WDR 1 2", True),
+        ("Alpha Beta zwei", "AlphaBeta 2", False),
+        ("eins live", "1LIVE", True),
+    ],
+)
+def test_station_number_variants_preserve_word_boundaries(spoken, library_name, matches):
+    hass = _hass(_response(radio=[{"name": library_name, "uri": "library://radio/number"}]))
+    request = parse_media_request(f"Spiele den Sender {spoken} im Wohnzimmer.", [_player()])
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    assert (result.plan is not None) == matches
+    if spoken == "WDR eins zwei":
+        assert all("12" not in call.args[2]["name"] for call in hass.services.async_call.await_args_list)
+
+
+@pytest.mark.parametrize(
+    ("spoken", "library_name"),
+    [("WDR 2", "WDR2"), ("1LIVE", "1 Live")],
+)
+def test_radio_digit_spelling_retries_the_other_word_boundary(spoken, library_name):
+    hass = _hass()
+    hass.services.async_call.side_effect = [
+        _response(),
+        _response(radio=[{"name": library_name, "uri": "library://radio/number"}]),
+    ]
+    request = parse_media_request(f"Spiele den Sender {spoken} im Wohnzimmer.", [_player()])
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None and result.plan is not None
+    assert result.plan.data["media_id"] == "library://radio/number"
+    assert [call.args[2]["name"].casefold() for call in hass.services.async_call.await_args_list] == [
+        spoken.casefold(), library_name.casefold(),
+    ]
+
+
+@pytest.mark.parametrize(("radio_count", "track_count"), [(9, 0), (10, 0), (1, 10)])
+def test_radio_search_does_not_choose_from_a_full_result_list(radio_count, track_count):
+    hass = _hass(_response(
+        radio=[
+            {"name": "Radio Bob", "uri": "library://radio/bob"},
+            *[
+                {"name": f"Radio Bobby {index}", "uri": f"library://radio/{index}"}
+                for index in range(radio_count - 1)
+            ],
+        ],
+        tracks=[
+            {"name": f"Track {index}", "uri": f"library://track/{index}"}
+            for index in range(track_count)
+        ],
+    ))
+    request = parse_media_request("Spiele Radio Bob im Wohnzimmer.", [_player()])
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    if radio_count == 10:
+        assert result.plan is None
+        assert "Treffergrenze" in result.spoken
+    else:
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == "library://radio/bob"
+    assert hass.services.async_call.await_count == 1
+
+
+@pytest.mark.parametrize(
+    ("source", "expected_queries"),
+    [
+        ("den Sender N-JOY", ["N-JOY"]),
+        ("Radio N-JOY", ["Radio N-JOY", "N-JOY"]),
+    ],
+)
+def test_radio_search_preserves_punctuation_inside_the_sender_name(source, expected_queries):
+    hass = _hass()
+
+    async def exact_search(_domain, _service, data, **_kwargs):
+        if data["name"] == "N-JOY":
+            return _response(radio=[{"name": "N-JOY", "uri": "library://radio/njoy"}])
+        return _response()
+
+    hass.services.async_call.side_effect = exact_search
+    request = parse_media_request(f"Spiele {source} im Wohnzimmer.", [_player()])
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None and result.plan is not None
+    assert result.plan.data["media_id"] == "library://radio/njoy"
+    assert [call.args[2]["name"] for call in hass.services.async_call.await_args_list] == expected_queries
+
+
+@pytest.mark.parametrize(
+    ("reply", "matches"),
+    [
+        ("Den Sender im Wohnzimmer", True),
+        ("Den Sender im Erdgeschoss", True),
+        ("Den Sender in der Küche", False),
+        ("Den Sender auf Küchenbox", False),
+        ("Den Sender im Obergeschoss", False),
+    ],
+)
+def test_media_type_reply_respects_the_original_player(monkeypatch, reply, matches):
+    from _testhaus import HouseConversation
+
+    living = replace(_player(), floor_id="ground", floor_name="Erdgeschoss", floor_level=0)
+    kitchen = replace(
+        _player("media_player.kueche", area="Küche"),
+        friendly_name="Küchenbox", area_id="kitchen",
+        floor_id="upper", floor_name="Obergeschoss", floor_level=1,
+    )
+    house = HouseConversation(monkeypatch, entities=[living, kitchen])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        tracks=[{"name": "Energy", "uri": "library://track/energy"}],
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    first = house.say("Spiele Energy im Wohnzimmer.")
+    second = house.say(reply)
+
+    assert "Welche meinst du?" in first.speech
+    if matches:
+        assert second.calls[-1][:2] == ("music_assistant", "play_media")
+        assert second.calls[-1][2]["entity_id"] == "media_player.wohnzimmer"
+        assert second.calls[-1][2]["media_id"] == "library://radio/energy"
+    else:
+        assert not second.calls
+        assert "Lautsprecher" in second.speech
+
+
+@pytest.mark.parametrize(
+    ("reply", "selects_radio"),
+    [("Auf Titel Box", False), ("Den Sender auf Titel Box", True)],
+)
+def test_media_type_reply_ignores_type_words_in_player_name(monkeypatch, reply, selects_radio):
+    from _testhaus import HouseConversation
+
+    player = replace(_player(), friendly_name="Titel Box")
+    house = HouseConversation(monkeypatch, entities=[player])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        tracks=[{"name": "Energy", "uri": "library://track/energy"}],
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    first = house.say("Spiele Energy auf Titel Box")
+    second = house.say(reply)
+
+    assert "Welche meinst du?" in first.speech
+    if selects_radio:
+        assert second.calls[-1][:2] == ("music_assistant", "play_media")
+        assert second.calls[-1][2]["media_id"] == "library://radio/energy"
+    else:
+        assert not second.calls
+        assert "Medientyp" in second.speech
+
+
+@pytest.mark.parametrize("reply", ["Den Titel", "Titel Radio", "Radio Titel"])
+def test_media_type_reply_does_not_ignore_an_unoffered_type(monkeypatch, reply):
+    from _testhaus import HouseConversation
+
+    house = HouseConversation(monkeypatch, entities=[_player()])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        artists=[{"name": "Energy", "uri": "library://artist/energy"}],
+        tracks=[{"name": "Energy", "uri": "library://track/energy"}],
+    )
+
+    first = house.say("Spiele Energy im Wohnzimmer")
+    second = house.say(reply)
+
+    assert "Welche meinst du?" in first.speech
+    if reply == "Den Titel":
+        assert second.calls[-1][:2] == ("music_assistant", "play_media")
+        assert second.calls[-1][2]["media_id"] == "library://track/energy"
+    else:
+        assert not second.calls
+        assert "Medientyp" in second.speech
+
+
+@pytest.mark.parametrize("changes_instance", [False, True])
+@pytest.mark.parametrize("stage", ["media_type", "player"])
+def test_radio_reply_keeps_original_music_assistant_instance(monkeypatch, changes_instance, stage):
+    from _testhaus import HouseConversation
+
+    player = _player()
+    house = HouseConversation(monkeypatch, entities=[player])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        tracks=[{"name": "Energy", "uri": "library://track/energy"}],
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    if stage == "media_type":
+        assert "Welche meinst du?" in house.say("Spiele Energy im Wohnzimmer").speech
+        reply = "Den Sender"
+    else:
+        assert "Welches Gerät" in house.say("Spiele den Sender Energy").speech
+        reply = "Im Wohnzimmer"
+    if changes_instance:
+        house.entities[0] = replace(player, config_entry_id="other-instance")
+
+    second = house.say(reply)
+    if changes_instance:
+        assert not second.calls
+        assert "Music-Assistant-Instanz" in second.speech
+    else:
+        assert second.calls[0][2]["config_entry_id"] == player.config_entry_id
+        assert second.calls[-1][:2] == ("music_assistant", "play_media")
+        assert second.calls[-1][2]["media_id"] == "library://radio/energy"
+
+
+def test_media_type_dialog_expires_when_original_player_disappears(monkeypatch):
+    from _testhaus import HouseConversation
+
+    player = _player()
+    other = replace(
+        _player("media_player.kueche", area="Küche"),
+        area_id="kitchen", friendly_name="Küchenbox",
+    )
+    house = HouseConversation(monkeypatch, entities=[player, other])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        tracks=[{"name": "Energy", "uri": "library://track/energy"}],
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    assert "Welche meinst du?" in house.say("Spiele Energy im Wohnzimmer").speech
+    house.entities.remove(player)
+    missing = house.say("Den Sender")
+
+    assert not missing.calls
+    assert "Lautsprecher" in missing.speech
+    assert "erneut" in missing.speech
+
+    house.entities.append(player)
+    assert not house.say("Den Sender").calls
+
+
+def test_player_clarification_closes_when_all_offered_players_disappear(monkeypatch):
+    from _testhaus import HouseConversation
+
+    player = _player()
+    other = replace(
+        _player("media_player.kueche", area="Küche"),
+        area_id="kitchen", friendly_name="Küchenbox",
+    )
+    house = HouseConversation(monkeypatch, entities=[player, other])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    assert "Welches Gerät" in house.say("Spiele den Sender Energy").speech
+    replacement = replace(other, entity_id="media_player.neue_kuechenbox")
+    house.entities[:] = [replacement]
+    missing = house.say("Spiel es in der Küche")
+
+    assert not missing.calls
+    assert "angebotenen Lautsprecher" in missing.speech
+    assert "erneut" in missing.speech
+
+    house.entities[:] = [player, other]
+    assert not house.say("Im Wohnzimmer").calls
+
+
+@pytest.mark.parametrize("change", ["none", "removed", "instance"])
+def test_player_clarification_does_not_choose_a_surviving_namesake(monkeypatch, change):
+    from _testhaus import HouseConversation
+
+    living = replace(_player(), friendly_name="Nord-Box")
+    kitchen = replace(
+        _player("media_player.kueche", area="Küche"),
+        area_id="kitchen", friendly_name="Nord-Box",
+    )
+    house = HouseConversation(monkeypatch, entities=[living, kitchen])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    assert "Welches Gerät" in house.say("Spiele den Sender Energy auf Nord Box").speech
+    if change == "removed":
+        house.entities.remove(living)
+    elif change == "instance":
+        house.entities[0] = replace(living, config_entry_id="other-instance")
+
+    reply = "In der Küche" if change == "instance" else "Auf Nord Box"
+    ambiguous = house.say(reply)
+    assert not ambiguous.calls
+    if change != "none":
+        assert "erneut" in ambiguous.speech
+        house.entities[:] = [living, kitchen]
+        assert not house.say("In der Küche").calls
+    else:
+        selected = house.say("In der Küche")
+        assert selected.calls[-1][:2] == ("music_assistant", "play_media")
+        assert selected.calls[-1][2]["entity_id"] == kitchen.entity_id
+
+
+@pytest.mark.parametrize("reply", ["Auf Nord Box in der Küche", "In der Küche"])
+@pytest.mark.parametrize("new_player_area", ["kitchen", "study"])
+def test_player_clarification_accounts_for_a_new_namesake(monkeypatch, new_player_area, reply):
+    from _testhaus import HouseConversation
+
+    living = replace(_player(), friendly_name="Nord-Box")
+    kitchen = replace(
+        _player("media_player.kueche", area="Küche"),
+        area_id="kitchen", friendly_name="Nord-Box",
+    )
+    house = HouseConversation(monkeypatch, entities=[living, kitchen])
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": "Energy", "uri": "library://radio/energy"}],
+    )
+
+    assert "Welches Gerät" in house.say("Spiele den Sender Energy auf Nord Box").speech
+    house.entities.append(replace(
+        kitchen, entity_id="media_player.neu", area_id=new_player_area,
+        area_name="Küche" if new_player_area == "kitchen" else "Arbeitszimmer",
+    ))
+    selected = house.say(reply)
+
+    if new_player_area == "kitchen":
+        assert "nicht eindeutig" in selected.speech
+        assert not selected.calls
+    else:
+        assert selected.calls[-1][:2] == ("music_assistant", "play_media")
+        assert selected.calls[-1][2]["entity_id"] == kitchen.entity_id
+
+
+@pytest.mark.parametrize("has_available_player", [False, True])
+def test_room_selection_keeps_unavailable_music_assistant_players(has_available_player):
+    hass = _hass(_response(radio=[{"name": "Bob", "uri": "library://radio/bob"}]))
+    offline = _player(state="unavailable")
+    players = [offline]
+    if has_available_player:
+        players.append(replace(_player("media_player.second"), friendly_name="Zweite Box"))
+    request = parse_media_request("Spiele den Sender Bob im Wohnzimmer.", players)
+
+    result = _resolve(hass, request, players, satellite_area_id=None)
+
+    assert result is not None and result.plan is None
+    if has_available_player:
+        assert result.pending is not None and result.question
+        assert {entity_id for entity_id, _ in result.pending.player_options} == {
+            player.entity_id for player in players
+        }
+    else:
+        assert "nicht verfügbar" in result.spoken
+    hass.services.async_call.assert_not_awaited()
+
+
+@pytest.mark.parametrize("bad_entry", [None, {"uri": "library://radio/other"}, {"name": " "}])
+@pytest.mark.parametrize("bucket", ["radio", "tracks"])
+def test_radio_search_requires_usable_names_in_relevant_results(bad_entry, bucket):
+    response = _response(radio=[{"name": "Bob", "uri": "library://radio/bob"}])
+    response[bucket].append(bad_entry)
+    hass = _hass(response)
+    request = parse_media_request("Spiele den Sender Bob im Wohnzimmer.")
+
+    result = _resolve(hass, request, [_player()], satellite_area_id="living")
+
+    assert result is not None
+    if bucket == "radio":
+        assert result.plan is None
+        assert "keine gültige Suchantwort" in result.spoken
+    else:
+        assert result.plan is not None
+        assert result.plan.data["media_id"] == "library://radio/bob"
+    assert hass.services.async_call.await_count == 1

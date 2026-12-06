@@ -237,17 +237,30 @@ def test_expired_media_selection_cannot_run(monkeypatch):
     assert h.say("Ja").calls == []
 
 
-def test_music_assistant_selection_preserves_queue_mode(monkeypatch):
+@pytest.mark.parametrize(
+    ("reply", "target"),
+    [
+        ("Im Wohnzimmer.", "media_player.wohnzimmer"),
+        ("In der Küche.", "media_player.kueche"),
+    ],
+)
+def test_music_assistant_selection_preserves_queue_mode(monkeypatch, reply, target):
     from test_music_assistant_710 import _player, _response
-    h = house(monkeypatch, [_player(), _player("media_player.kueche", area="Küche")])
+    kitchen = replace(
+        _player("media_player.kueche", area="Küche"),
+        area_id="kitchen",
+        friendly_name="Küchenlautsprecher",
+    )
+    h = house(monkeypatch, [_player(), kitchen])
     h.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
     h.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
     h.entity.hass.services.async_call.return_value = _response(
         tracks=[{"name": "One", "uri": "library://track/1"}])
     assert not any(service == "play_media" for _, service, _ in h.say("Spiele den Titel One als Nächstes.").calls)
-    writes = [(domain, service, data) for domain, service, data in h.say("Im Wohnzimmer.").calls
+    writes = [(domain, service, data) for domain, service, data in h.say(reply).calls
               if service == "play_media"]
     assert len(writes) == 1
+    assert writes[0][2]["entity_id"] == target
     assert writes[0][2]["enqueue"] == "next"
 
 

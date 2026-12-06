@@ -19,6 +19,7 @@ Home-Assistant-free and deterministic.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -403,6 +404,18 @@ def _parse_play_request(
         # leading ``Radio`` in ``Radio Energy`` remains part of the source so
         # exact library grounding can decide whether that is its real name.
         first = min(positions, default=-1)
+        # An explicit station marker makes a following registry namesake
+        # part of the source. A target preposition still binds the device.
+        radio_source = False
+        if registry_media and first > 1 and words[first - 1] == "radio":
+            before_radio = first - 2
+            if words[before_radio] == "das":
+                before_radio -= 1
+            while before_radio >= 0 and words[before_radio] in _PLAY_SOURCE_FILLERS:
+                before_radio -= 1
+            radio_source = before_radio in action_positions
+        if registry_media and first > 0 and (words[first - 1] in _TYPE_MARKERS["radio"] or radio_source):
+            continue
         preceded_by_target_preposition = (
             first > 0 and words[first - 1] in PLAY_NAME_STOPS
         )
@@ -476,14 +489,19 @@ def _parse_play_request(
         and (index == len(words) - 1 or index in action_positions or light_action)
     )
 
+    source_candidates = {
+        index: word for index, word in enumerate(words)
+        if index not in excluded and index not in blocked
+    }
+    source_vocabulary = set(source_candidates.values())
     marked_types = [
         kind for kind, markers in _TYPE_MARKERS.items()
-        if present & markers
+        if source_vocabulary & markers
     ]
     media_type = marked_types[0] if len(marked_types) == 1 else None
     marker_words = _TYPE_MARKERS[media_type] if media_type is not None else frozenset()
-    library_only = bool(present & _LIBRARY_MARKERS)
-    for index, word in enumerate(words):
+    library_only = bool(source_vocabulary & _LIBRARY_MARKERS)
+    for index, word in source_candidates.items():
         if word in marker_words or word in _LIBRARY_MARKERS:
             excluded.add(index)
             if index > 0 and words[index - 1] in {"der", "die", "das", "den", "dem"}:
@@ -657,7 +675,7 @@ def merge_media_continuation(
     if fresh is not None and fresh.op != pending.op:
         return None
 
-    source_words = pending.source_words
+    source_request = pending
     media_type = pending.media_type
     library_only = pending.library_only
     explicit = set(pending.explicit_fields)
@@ -667,7 +685,7 @@ def merge_media_continuation(
             and fresh.source_words
             and not set(fresh.source_words) <= _CONTINUATION_PRONOUNS
         ):
-            source_words = fresh.source_words
+            source_request = fresh
             explicit.add("source_words")
         if "media_type" in fresh.explicit_fields:
             media_type = fresh.media_type
@@ -680,8 +698,12 @@ def merge_media_continuation(
         enqueue = queue_mode
         explicit.add("enqueue")
 
+    source_words = source_request.source_words
+    source_positions = frozenset()
     if pending.op == "play" and source_words:
-        merged_text = f"Spiel {' '.join(source_words)} {text}".strip()
+        source_name = media_source_as_said(source_request)
+        merged_text = f"Spiel {source_name} {text}".strip()
+        source_positions = frozenset(range(1, len(source_words) + 1))
     else:
         merged_text = text
     return MediaRequest(
@@ -693,6 +715,7 @@ def merge_media_continuation(
         library_only,
         enqueue,
         frozenset(explicit),
+        source_positions=source_positions,
     )
 
 
@@ -731,6 +754,30 @@ def _named_players(text: str, players: Sequence[EntitySnapshot]) -> list[EntityS
         if any(normalize_for_compare(name) in key for name in names if name):
             found.append(player)
     return found
+
+
+def named_playback_players(
+    request: MediaRequest, players: Sequence[EntitySnapshot]
+) -> list[EntitySnapshot]:
+    """Reuse the parser's longest registry-name spans for playback targets."""
+    from .nlu.language_frontend import tokenize_language
+    from .nlu.self_correction import utterance_fields
+
+    fields, _ = utterance_fields(request.text, players)
+    words = [token for token in tokenize_language(request.text) if token.is_word or token.is_number]
+    source_tokens = [
+        token for index, token in enumerate(words)
+        if index in request.source_positions
+    ]
+    named_ids = {
+        entity_id
+        for item in fields
+        if item.kind == "target" and not any(
+            token.start < item.end and item.start < token.end for token in source_tokens
+        )
+        for entity_id in item.registry_ids
+    }
+    return [player for player in players if player.entity_id in named_ids]
 
 
 def _room_players(
@@ -781,6 +828,7 @@ def resolve_media_player(
     *,
     satellite_area_id: str | None,
     match_source_lists: bool = True,
+    named_players: Sequence[EntitySnapshot] | None = None,
 ) -> MediaPlayerResolution:
     """Resolve exactly one exposed player without guessing.
 
@@ -805,7 +853,17 @@ def resolve_media_player(
     place_label, in_room = _room_players(request.text, entities, players)
     room_named = place_label is not None
     scoped = in_room if room_named else players
-    named = _named_players(request.text, scoped)
+    if named_players is None:
+        named_players = (
+            named_playback_players(request, players) if request.op == "play"
+            else _named_players(request.text, players)
+        )
+    named_ids = {player.entity_id for player in named_players}
+    named = [player for player in scoped if player.entity_id in named_ids]
+    if named_ids and not named and request.op == "play":
+        return MediaPlayerResolution(
+            None, "Den genannten Lautsprecher finde ich dort nicht."
+        )
     if room_named and not in_room:
         genus = "Radio" if "radio" in _words(request.text) else "Mediengerät"
         return MediaPlayerResolution(
@@ -854,9 +912,17 @@ def resolve_media_player(
             candidates = playing
     if len(candidates) != 1:
         options = candidates or players
+        name_keys = [tuple(_words(player.friendly_name)) for player in options]
+        name_counts = Counter(name_keys)
+        labels = [
+            f"{player.friendly_name} ({player.area_name})"
+            if player.area_name and name_counts[key] > 1
+            else player.friendly_name
+            for player, key in zip(options, name_keys, strict=True)
+        ]
         return MediaPlayerResolution(
             None,
-            f"Welches Gerät meinst du: {_listed([player.friendly_name for player in options])}?",
+            f"Welches Gerät meinst du: {_listed(labels)}?",
             question=True,
             candidates=tuple(options),
         )
@@ -1008,6 +1074,24 @@ def resolve_media(
         )
     listed = f" Zum Beispiel: {_listed(sources[:4])}." if sources else ""
     return MediaResolution(None, f"Was soll {name} spielen?{listed}", question=True)
+
+
+def media_source_as_said(request: MediaRequest, *, skip_words: int = 0) -> str:
+    """Recover the recognized source spelling from its original token span."""
+    from .nlu.language_frontend import tokenize_language
+
+    words = request.source_words[skip_words:]
+    if request.source_positions:
+        positions = sorted(request.source_positions)[skip_words:]
+        tokens = [token for token in tokenize_language(request.text) if token.is_word or token.is_number]
+        if (
+            positions
+            and 0 <= positions[0] <= positions[-1] < len(tokens)
+            and positions[-1] - positions[0] + 1 == len(positions)
+            and tuple(tokens[index].canonical for index in positions) == words
+        ):
+            return request.text[tokens[positions[0]].start:tokens[positions[-1]].end]
+    return _as_said(request.text, words)
 
 
 def _as_said(text: str, words: Sequence[str]) -> str:
