@@ -116,9 +116,204 @@ def test_parser_composes_media_type_and_name(text, media_type, name, library_onl
 
 
 def test_media_alias_parser_does_not_claim_named_procedures():
-    from homeintent.music_aliases import parse_media_alias_request
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
 
     assert parse_media_alias_request("Speichere diesen Plan als Abendrunde") is None
+    assert parse_media_alias_request(
+        'Merke dir "Hitradio antenne 1 - 90er" als meinen 90er Sender'
+    ) == MediaAliasRequest(
+        "create",
+        "90er Sender",
+        "Hitradio antenne 1 - 90er",
+        "radio",
+        None,
+    )
+    assert parse_media_alias_request(
+        "Merke dir Radio Bob als mein Urlaub Album"
+    ) is None
+
+
+@pytest.mark.parametrize(
+    ("title", "expected_title"),
+    [
+        ('"Musik als Medizin"', "Musik als Medizin"),
+        ("„Musik live im Studio“", "Musik live im Studio"),
+        ("“Musik als Medizin”", "Musik als Medizin"),
+        ("»Musik als Medizin«", "Musik als Medizin"),
+        ("«Musik als Medizin»", "Musik als Medizin"),
+    ],
+)
+def test_media_alias_keeps_structure_words_inside_quoted_titles(title, expected_title):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    for scope, instance in (("", None), (" auf Wohnzimmer", "Wohnzimmer")):
+        assert parse_media_alias_request(
+            f"Merke dir {title}{scope} als meinen Lieblings Sender"
+        ) == MediaAliasRequest("create", "Lieblings Sender", expected_title, "radio", instance)
+
+    assert parse_media_alias_request('Merke dir "Musik als Medizin als meinen Sender') is None
+
+
+@pytest.mark.parametrize("title", ['"Radio Gaga"', "„Radio Gaga“"])
+def test_media_alias_does_not_infer_type_from_quoted_title(title):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f"Merke dir {title} als meinen Lieblings Titel"
+    ) == MediaAliasRequest("create", "Lieblings Titel", "Radio Gaga", "track")
+    assert parse_media_alias_request(f"Merke dir {title} als meinen Favoriten") is None
+
+
+@pytest.mark.parametrize("possessive", ["", "meinen "])
+def test_media_alias_ignores_type_words_inside_quoted_alias(possessive):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f'Merke dir "Radio Gaga" als {possessive}„Radio Abend“ Titel'
+    ) == MediaAliasRequest("create", "Radio Abend Titel", "Radio Gaga", "track")
+    assert parse_media_alias_request(
+        f'Merke dir "Radio Gaga" als {possessive}„Radio Abend“'
+    ) is None
+
+
+@pytest.mark.parametrize("alias", ['"Mein Abend" Sender', 'meinen „Mein Abend“ Sender'])
+def test_media_alias_preserves_possessive_inside_quoted_name(alias):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f'Merke dir "Radio Bob" als {alias}'
+    ) == MediaAliasRequest("create", "Mein Abend Sender", "Radio Bob", "radio")
+
+
+@pytest.mark.parametrize("title", ['"\'Round Midnight"', "„'Round Midnight“"])
+def test_media_alias_preserves_literal_apostrophes_in_quoted_titles(title):
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        f"Merke dir {title} als meinen Lieblings Titel"
+    ) == MediaAliasRequest("create", "Lieblings Titel", "'Round Midnight", "track")
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Merke dir als meinen Lieblings Sender",
+        'Merke dir "" als meinen Lieblings Sender',
+        'Merke dir "" auf Studio als meinen Lieblings Sender',
+        "Merke dir » « auf Studio als meinen Lieblings Sender",
+        "Merke dir Radio Bob auf als meinen Lieblings Sender",
+        'Merke dir "Queen" auf als meinen Lieblings Künstler',
+    ],
+)
+def test_media_alias_requires_a_title_and_complete_instance_scope(text):
+    from homeintent.music_aliases import parse_media_alias_request
+
+    assert parse_media_alias_request(text) is None
+
+
+@pytest.mark.parametrize("include_player", [False, True])
+def test_media_alias_instance_ignores_non_player_entities(include_player):
+    from homeintent.music_aliases import MediaAliasRequest, resolve_music_assistant_instance
+
+    player = _player()
+    sensor = replace(player, entity_id="sensor.ma", domain="sensor", config_entry_id="other-entry")
+    entities = [sensor, player] if include_player else [sensor]
+    request = MediaAliasRequest("create", "Lieblings Sender", "Radio Bob", "radio", player.friendly_name)
+
+    result = resolve_music_assistant_instance(request, entities, satellite_area_id=None)
+
+    assert result.config_entry_id == (player.config_entry_id if include_player else None)
+    assert result.player_entity_id == (player.entity_id if include_player else None)
+    assert not result.candidates
+
+
+@pytest.mark.parametrize("followup", [False, True])
+@pytest.mark.parametrize("named_count", [0, 1, 2])
+def test_media_alias_instance_prefers_player_names_over_room_names(named_count, followup):
+    from homeintent.music_aliases import (
+        MediaAliasRequest,
+        PendingMediaAliasInstanceSelection,
+        resolve_music_assistant_instance,
+        select_music_assistant_instance,
+    )
+
+    room_player = replace(_player(), area_name="Studio", friendly_name="Deckenbox")
+    other_players = [
+        replace(_player(f"media_player.box_{index}", config_entry_id=f"instance-{index}"),
+                friendly_name="Studio")
+        for index in range(named_count)
+    ]
+    request = MediaAliasRequest("create", "Abend Sender", "Radio Bob", "radio", "Studio")
+
+    players = [room_player, *other_players]
+    if followup:
+        # Force the dialog even when the room spelling alone would be unique.
+        original = replace(request, instance_hint="Unbekannte Box")
+        offered = resolve_music_assistant_instance(original, players, satellite_area_id=None)
+        pending = PendingMediaAliasInstanceSelection(original, "admin", offered.candidates)
+        result = select_music_assistant_instance("Studio.", pending, players)
+    else:
+        result = resolve_music_assistant_instance(request, players, satellite_area_id=None)
+
+    if named_count == 2:
+        assert result.config_entry_id is None
+        assert [candidate.player_entity_id for candidate in result.candidates] == [
+            player.entity_id for player in other_players
+        ]
+    else:
+        expected = other_players[0] if other_players else room_player
+        assert result.config_entry_id == expected.config_entry_id
+        assert result.player_entity_id == expected.entity_id
+
+
+@pytest.mark.parametrize("change", ["removed", "moved"])
+def test_alias_clarification_does_not_select_surviving_namesake(change):
+    from homeintent.music_aliases import (
+        MediaAliasRequest,
+        PendingMediaAliasInstanceSelection,
+        resolve_music_assistant_instance,
+        select_music_assistant_instance,
+    )
+
+    first = replace(_player(), friendly_name="Studio")
+    second = replace(_workshop_player(), friendly_name="Studio")
+    request = MediaAliasRequest("create", "Abend Sender", "Radio Bob", "radio", "Studio")
+    offered = resolve_music_assistant_instance(request, [first, second], satellite_area_id=None)
+    pending = PendingMediaAliasInstanceSelection(request, "admin", offered.candidates)
+    players = [second]
+    if change == "moved":
+        players.append(replace(first, config_entry_id="new-instance"))
+
+    result = select_music_assistant_instance("Studio", pending, players)
+
+    assert result.config_entry_id is None
+    assert result.player_entity_id is None
+
+
+def test_media_alias_recognizes_instance_after_a_quoted_single_word_title():
+    from homeintent.music_aliases import MediaAliasRequest, parse_media_alias_request
+
+    assert parse_media_alias_request(
+        'Merke dir "Queen" auf Studio als meinen Lieblings Künstler'
+    ) == MediaAliasRequest("create", "Lieblings Künstler", "Queen", "artist", "Studio")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected_type"),
+    [
+        ("Merke dir Radio Bob als meinen Rock Sender Album", None),
+        ("Merke dir Bob als meinen Rock Album Sender", None),
+        ("Merke dir Radio Bob als meinen Rock Favoriten", "radio"),
+        ("Merke dir Radio Bob als meinen Rock Radio Sender", "radio"),
+    ],
+)
+def test_media_alias_distinguishes_conflicting_types_from_missing_type(text, expected_type):
+    from homeintent.music_aliases import parse_media_alias_request
+
+    request = parse_media_alias_request(text)
+    if expected_type is None:
+        assert request is None
+    else:
+        assert request is not None and request.media_type == expected_type
 
 
 @pytest.mark.parametrize(
@@ -626,7 +821,18 @@ def test_confirmed_personal_media_alias_is_revalidated_before_playback(
     assert played.calls[-1][2]["media_id"] == "library://radio/42"
 
 
-def test_media_alias_no_confirmation_no_write(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("title", "spoken_title"),
+    [
+        ("Hitradio antenne 1 - 90er", '"Hitradio antenne 1 - 90er"'),
+        ("Musik als Medizin", '"Musik als Medizin"'),
+        ("Musik als Medizin", "»Musik als Medizin«"),
+        ("Musik als Medizin", "«Musik als Medizin»"),
+        ("Musik als Medizin", "“Musik als Medizin”"),
+    ],
+)
+def test_media_alias_accepts_type_in_spoken_alias_and_plays_it(monkeypatch, tmp_path, title, spoken_title):
+    """Regression for #40: the MA title itself need not start with its type."""
     from _testhaus import HouseConversation
 
     house = HouseConversation(monkeypatch, entities=[_player()])
@@ -634,13 +840,89 @@ def test_media_alias_no_confirmation_no_write(monkeypatch, tmp_path):
     house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
     house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
     house.entity.hass.services.async_call.return_value = _response(
-        radio=[{"name": "Radio Bob", "uri": "library://radio/42"}]
+        radio=[
+            {
+                "name": title,
+                "uri": "library://radio/90er",
+            }
+        ]
     )
 
-    house.say("Merke dir Radio Bob als meinen Rocksender.")
+    preview = house.say(f"Merke dir {spoken_title} als meinen 90er Sender")
+    assert preview.calls
+    for domain, service, data in preview.calls:
+        assert (domain, service) == ("music_assistant", "search")
+        assert data["media_type"] == "radio"
+    assert preview.calls[0][2]["name"] == title
+    assert "Soll ich" in preview.speech
+    assert house.say("Ja").speech.startswith("Gespeichert")
+
+    played = house.say("Spiele meinen 90er Sender im Wohnzimmer")
+
+    assert played.calls[-1][:2] == ("music_assistant", "play_media")
+    assert played.calls[-1][2]["entity_id"] == "media_player.wohnzimmer"
+    assert played.calls[-1][2]["media_id"] == "library://radio/90er"
+
+
+@pytest.mark.parametrize(
+    ("include_radio", "utterance", "expected_type"),
+    [
+        (False, "Spiele meinen Feierabend Sender im Wohnzimmer", None),
+        (True, "Spiele meinen Feierabend Sender im Wohnzimmer", "radio"),
+        (True, "Spiele meinen Feierabend im Wohnzimmer", "album"),
+    ],
+)
+def test_owned_media_alias_lookup_respects_spoken_type(
+    monkeypatch, include_radio, utterance, expected_type
+):
+    from homeintent.music_aliases import MediaAliasStore
+
+    request = parse_media_request(utterance)
+    assert request is not None
+    album = MediaAlias(
+        "Feierabend", "user", "mass-entry", "album", "Feierabend", "library://album/1", ""
+    )
+    radio = MediaAlias(
+        "Feierabend Sender", "user", "mass-entry", "radio", "Feierabend FM", "library://radio/2", ""
+    )
+    aliases = (album, radio) if include_radio else (album,)
+    store = object.__new__(MediaAliasStore)
+    monkeypatch.setattr(store, "async_list", AsyncMock(return_value=aliases))
+
+    result = asyncio.run(
+        store.async_find_owned(
+            " ".join(request.source_words), "user", media_type=request.media_type
+        )
+    )
+
+    assert result == {None: None, "album": album, "radio": radio}[expected_type]
+
+
+@pytest.mark.parametrize(
+    ("title", "utterance"),
+    [
+        ("Radio Bob", "Merke dir Radio Bob als meinen Rocksender."),
+        ("Bob", 'Merke dir "Bob" als meinen Feierabend Sender.'),
+    ],
+)
+def test_media_alias_no_confirmation_no_write(monkeypatch, tmp_path, title, utterance):
+    from _testhaus import HouseConversation
+
+    house = HouseConversation(monkeypatch, entities=[_player()])
+    house.entity.hass.config.path = lambda *parts: str(tmp_path.joinpath(*parts))
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+    house.entity.hass.services.async_register("music_assistant", "play_media", lambda call: None)
+    house.entity.hass.services.async_call.return_value = _response(
+        radio=[{"name": title, "uri": "library://radio/42"}]
+    )
+
+    preview = house.say(utterance)
+    assert "Soll ich" in preview.speech
     rejected = house.say("Nein")
 
     assert "nichts geändert" in rejected.speech
+    assert not rejected.calls
+    assert not house.say("Ja").calls
     assert not (tmp_path / ".storage/homeintent_music_aliases.json").exists()
 
 
@@ -912,6 +1194,25 @@ def test_media_alias_instance_selection_is_user_bound_and_revalidated(monkeypatc
 
     assert "nicht mehr gültig" in refused.speech
     assert not (tmp_path / ".storage/homeintent_music_aliases.json").exists()
+
+
+def test_alias_dialog_closes_when_an_offered_player_disappears(monkeypatch, tmp_path):
+    from _testhaus import HouseConversation
+
+    first = replace(_player(), friendly_name="Studio")
+    second = replace(_workshop_player(), friendly_name="Studio")
+    house = HouseConversation(monkeypatch, entities=[first, second])
+    house.entity.hass.config.path = lambda *parts: str(tmp_path.joinpath(*parts))
+    house.entity.hass.services.async_register("music_assistant", "search", lambda call: None)
+
+    assert not house.say("Merke dir Radio Bob auf Studio als meinen Rocksender.").calls
+    house.entities.remove(first)
+    answer = house.say("Studio")
+
+    assert "wiederhole den Alias-Befehl" in answer.speech
+    assert not answer.calls
+    house.entities.append(first)
+    assert not house.say("Werkstatt").calls
 
 
 def test_media_alias_store_rejects_direct_urls(tmp_path):

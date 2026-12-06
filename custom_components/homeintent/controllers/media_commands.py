@@ -284,6 +284,13 @@ class MediaCommandSupport:
                 user_input.text, pending, entities
             )
             if resolution.config_entry_id is None:
+                if not resolution.candidates:
+                    self._runtime.dialog_manager.cancel(user_input.conversation_id, task.task_id)
+                    return self._result(
+                        user_input,
+                        response,
+                        "Die angebotenen Player haben sich geändert. Bitte wiederhole den Alias-Befehl.",
+                    )
                 return self._result(
                     user_input,
                     response,
