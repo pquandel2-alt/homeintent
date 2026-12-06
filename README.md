@@ -64,8 +64,13 @@ Wie warm ist es im Wohnzimmer?
 Schalte die Stehlampe ein.
 Mach alle Lichter im Erdgeschoss aus, außer die Küchenlampe.
 Erinnere mich in 20 Minuten an den Backofen.
+Teil Anna mit, dass das Essen fertig ist.
 Wenn das Garagentor länger als eine Minute offen ist, melde dich.
 ```
+
+Für „Teil Anna mit …“ braucht Anna ein zugeordnetes Benachrichtigungsziel.
+„Teil mir in 10 Sekunden mit, dass das Essen fertig ist“ legt nach Bestätigung
+eine einmalige Benachrichtigung an.
 
 Schreibende Automationen und risikoreiche Änderungen werden vor der Ausführung
 als Vorschau bestätigt. Eine Rückfrage ist ein Sicherheitsmerkmal, kein Fehler.

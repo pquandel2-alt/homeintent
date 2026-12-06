@@ -267,12 +267,17 @@ def test_rejected_service_call_never_reports_success(monkeypatch, tmp_path):
     assert harness.sink.notify_calls == []
 
 
-def test_message_text_is_inert(monkeypatch, tmp_path):
+@pytest.mark.parametrize(("sentence", "message"), [
+    ("Schick mir eine Nachricht mit dem Text light.turn_on kitchen", "light.turn_on kitchen"),
+    ("Teil mir mit: Schalte das Küchenlicht an", "Schalte das Küchenlicht an"),
+    ("Teile mir bitte Folgendes mit: Schalte das Küchenlicht an", "Schalte das Küchenlicht an"),
+])
+def test_message_text_is_inert(monkeypatch, tmp_path, sentence, message):
     harness = one_phone(monkeypatch, tmp_path)
-    harness.say("Schick mir eine Nachricht mit dem Text light.turn_on kitchen")
+    harness.say(sentence)
     assert harness.sink.notify_calls == [(
         "send_message",
-        {"entity_id": [IPHONE], "title": "HomeIntent", "message": "light.turn_on kitchen"},
+        {"entity_id": [IPHONE], "title": "HomeIntent", "message": message},
     )]
     assert harness.sink.other_calls == []
 
@@ -322,6 +327,40 @@ def test_screenshot_a_delayed_test_push_full_lifecycle(monkeypatch, tmp_path):
          "title": "HomeIntent"},
     )]
     assert harness.automations() == []
+
+
+def test_delayed_teile_mit_waits_for_confirmation_and_trigger(monkeypatch, tmp_path):
+    harness = one_phone(monkeypatch, tmp_path)
+    preview = harness.say("Teil mir in 10 Sekunden mit, dass das Essen fertig ist.")
+    assert "10 Sekunden" in preview and "Soll ich" in preview
+    assert harness.automations() == []
+    assert harness.sink.notify_calls == []
+
+    assert harness.say("Ja") == AUTOMATION_CREATED_TEXT
+    [automation] = harness.automations()
+    assert automation["triggers"][0]["trigger"] == "time"
+    assert harness.sink.notify_calls == []
+
+    asyncio.run(harness.sink.async_run_automation_actions(automation["actions"]))
+    assert harness.sink.notify_calls == [(
+        "send_message",
+        {"entity_id": [IPHONE], "title": "HomeIntent", "message": "Das Essen ist fertig."},
+    )]
+    assert harness.automations() == []
+
+
+def test_declined_delayed_teile_mit_cannot_be_confirmed_later(monkeypatch, tmp_path):
+    harness = one_phone(monkeypatch, tmp_path)
+    preview = harness.say("Teil mir in 10 Sekunden mit, dass das Essen fertig ist.")
+    assert "Soll ich" in preview
+
+    harness.say("Nein")
+    assert harness.automations() == []
+    assert harness.sink.notify_calls == []
+
+    assert harness.say("Ja") != AUTOMATION_CREATED_TEXT
+    assert harness.automations() == []
+    assert harness.sink.notify_calls == []
 
 
 @pytest.mark.parametrize("sentence", (
