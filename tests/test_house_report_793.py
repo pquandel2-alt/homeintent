@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 import types
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -204,6 +205,29 @@ def test_unavailable_devices_are_reported(monkeypatch, tmp_path, now):
     assert "Nicht erreichbar: Stehlampe" in house.say("Zeig mir den Haus-Bericht.").speech
 
 
+@pytest.mark.parametrize("include_batteries", [True, False], ids=["invalid-readings", "no-sensors"])
+def test_weekly_report_distinguishes_missing_battery_readings(monkeypatch, tmp_path, now, include_batteries):
+    house = _house(monkeypatch, tmp_path)
+    house.say("Schick mir jeden Sonntag um 18 Uhr einen Haus-Bericht.")
+    house.say("Ja.")
+    report_id = house.automations()[0]["actions"][0]["data"]["report_id"]
+    entities = [
+        replace(entity, state="NaN") if entity.device_class == "battery" else entity
+        for entity in house_entities()
+        if include_batteries or entity.device_class != "battery"
+    ]
+
+    _, [(_, data)], _ = _send(house, report_id, now, entities=entities)
+
+    detail = house.say("Zeig mir den Haus-Bericht.").speech
+    if include_batteries:
+        assert "keine gültigen Batteriewerte" in data["message"]
+        assert "Keine Batterie meldet gerade einen gültigen Wert" in detail
+    else:
+        assert "keine freigegebenen Batteriesensoren" in data["message"]
+        assert "Keine freigegebenen Batteriesensoren gefunden" in detail
+
+
 def test_unknown_report_id_sends_nothing(monkeypatch, tmp_path, now):
     house = _house(monkeypatch, tmp_path)
     sent, pushes, _ = _send(house, "0" * 32, now)
@@ -295,3 +319,43 @@ def test_arrival_without_known_person_is_honest(monkeypatch, tmp_path, now):
     house = HouseConversation(monkeypatch, options=PUSH_OPTIONS)
     speech = house.say("Schick mir beim Nachhausekommen eine Zusammenfassung.").speech
     assert "welche Person du bist" in speech and house.automations() == []
+
+
+def test_weekly_report_keeps_fractional_battery_readings(monkeypatch, tmp_path, now):
+    house = _house(monkeypatch, tmp_path)
+    house.say("Schick mir jeden Sonntag um 18 Uhr einen Haus-Bericht.")
+    house.say("Ja.")
+    report_id = house.automations()[0]["actions"][0]["data"]["report_id"]
+    entities = [
+        replace(entity, state="19.999") if entity.device_class == "battery" else entity
+        for entity in house_entities()
+    ]
+
+    _, [(_, data)], _ = _send(house, report_id, now, entities=entities)
+    assert "schwache Batterien" in data["message"]
+    assert "(19,999 %)" in house.say("Zeig mir den Haus-Bericht.").speech
+
+
+@pytest.mark.parametrize("valid_level", ["9", "75"])
+def test_weekly_report_discloses_partial_battery_readings(monkeypatch, tmp_path, now, valid_level):
+    from homeintent.entities import EntitySnapshot
+
+    house = _house(monkeypatch, tmp_path)
+    house.say("Schick mir jeden Sonntag um 18 Uhr einen Haus-Bericht.")
+    house.say("Ja.")
+    report_id = house.automations()[0]["actions"][0]["data"]["report_id"]
+    entities = [
+        entity for entity in house_entities() if entity.device_class != "battery"
+    ] + [
+        EntitySnapshot("sensor.tuerakku", "Türakku", "sensor", valid_level, device_class="battery"),
+        EntitySnapshot("sensor.fensterakku", "Fensterakku", "sensor", "101", device_class="battery"),
+    ]
+
+    _, [(_, data)], _ = _send(house, report_id, now, entities=entities)
+    detail = house.say("Zeig mir den Haus-Bericht.").speech
+    assert "1 Batterie ohne gültigen Messwert" in data["message"]
+    assert "1 Batterie ohne gültigen Messwert" in detail
+    if valid_level == "9":
+        assert "Türakku (9 %)" in detail
+    else:
+        assert "Keine Batterie mit gültigem Messwert ist schwach" in detail

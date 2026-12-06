@@ -1603,7 +1603,14 @@
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/device_health.py::_CLOCK_RE::9829b13a5f",
+   "id": "custom_components/homeintent/device_health.py::has_multiple_battery_thresholds::a8f446f5e6",
+   "datei": "custom_components/homeintent/device_health.py",
+   "bereich": "has_multiple_battery_thresholds",
+   "klasse": "LEXICAL",
+   "quelle": "heuristik"
+  },
+  {
+   "id": "custom_components/homeintent/device_health.py::_CLOCK_RE::f65c560241",
    "datei": "custom_components/homeintent/device_health.py",
    "bereich": "_CLOCK_RE",
    "klasse": "LEXICAL",
@@ -4053,7 +4060,14 @@
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/nlu/semantic_compiler.py::_compile_comparison_query::0ef5f00553",
+   "id": "custom_components/homeintent/nlu/semantic_compiler.py::_compile_comparison_query::85e4205226",
+   "datei": "custom_components/homeintent/nlu/semantic_compiler.py",
+   "bereich": "_compile_comparison_query",
+   "klasse": "LEXICAL",
+   "quelle": "heuristik"
+  },
+  {
+   "id": "custom_components/homeintent/nlu/semantic_compiler.py::_compile_comparison_query::1bfa979d40",
    "datei": "custom_components/homeintent/nlu/semantic_compiler.py",
    "bereich": "_compile_comparison_query",
    "klasse": "STRUCTURAL",
@@ -5412,7 +5426,7 @@
   }
  ],
  "anzahl": {
-  "LEXICAL": 411,
+  "LEXICAL": 413,
   "MORPHOLOGICAL": 37,
   "STRUCTURAL": 152,
   "SEMANTIC_SENTENCE_PATTERN": 171

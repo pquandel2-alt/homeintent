@@ -34,6 +34,7 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Any, Mapping, Sequence
 
+from .device_health import format_battery_percentage
 from .entities import EntitySnapshot, normalize_for_compare
 
 __all__ = (
@@ -230,6 +231,8 @@ class WeeklyFacts:
     fired: tuple[tuple[str, int], ...] = ()  # monitor/automation name, runs
     findings: tuple[str, ...] = ()  # monitor runtime (warnings, notable values)
     recorder: bool = True
+    battery_readings_missing: bool = False
+    batteries_without_reading: int = 0
 
 
 def _number(value: float) -> str:
@@ -243,9 +246,24 @@ def render_weekly(facts: WeeklyFacts) -> tuple[str, str]:
     full: list[str] = []
     if facts.batteries:
         short.append(f"{len(facts.batteries)} schwache Batterie{'n' if len(facts.batteries) > 1 else ''}")
-        full.append("Schwache Batterien: " + ", ".join(f"{name} ({round(value)} %)" for name, value in facts.batteries))
+        full.append("Schwache Batterien: " + ", ".join(
+            f"{name} ({format_battery_percentage(value)} %)" for name, value in facts.batteries
+        ))
+    elif facts.battery_readings_missing and not facts.batteries_without_reading:
+        short.append("keine freigegebenen Batteriesensoren")
+        full.append("Keine freigegebenen Batteriesensoren gefunden")
+    elif facts.battery_readings_missing:
+        short.append("keine gültigen Batteriewerte")
+        full.append("Keine Batterie meldet gerade einen gültigen Wert")
+    elif facts.batteries_without_reading:
+        full.append("Keine Batterie mit gültigem Messwert ist schwach")
     else:
         full.append("Keine Batterie ist schwach")
+    if not facts.battery_readings_missing and facts.batteries_without_reading:
+        count = facts.batteries_without_reading
+        missing = f"{count} Batterie{'n' if count > 1 else ''} ohne gültigen Messwert"
+        short.append(missing)
+        full.append(missing)
     if facts.unavailable:
         count = len(facts.unavailable)
         short.append(f"{count} Gerät{'e' if count > 1 else ''} nicht erreichbar")
