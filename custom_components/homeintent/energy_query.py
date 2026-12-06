@@ -22,6 +22,7 @@ reads the recorder through ``history_query.async_get_numeric_samples``.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Awaitable, Callable, Mapping, Sequence
@@ -46,8 +47,11 @@ _CONSUME_VERBS = frozenset({
     "verbraucht", "verbrauchte", "verbrauchten", "gebraucht", "gezogen", "verbrauch", "gekostet",
     "verbraucht hat",
 })
-_ENERGY_WORDS = frozenset({"strom", "energie", "kwh", "kilowattstunden", "stromverbrauch", "energieverbrauch"})
+_ENERGY_UNITS = frozenset({"kwh", "kilowattstunden"})
+_ENERGY_WORDS = _ENERGY_UNITS | {"strom", "energie", "stromverbrauch", "energieverbrauch"}
 _NOW_WORDS = frozenset({"gerade", "jetzt", "aktuell", "momentan", "derzeit", "zurzeit"})
+_LIVE_POWER_VERBS = frozenset({"verbraucht", "zieht", "braucht"})
+_LIVE_POWER_POSSESSIVES = frozenset({"mein", "meine", "unser", "unsere"})
 # A monitoring request ("Sag mir Bescheid, wenn heute mehr als …") is no question.
 _MONITOR_WORDS = frozenset({"wenn", "sobald", "falls", "bescheid", "melde", "benachrichtige", "warne", "warn"})
 # A statistics question about a sensor ("der höchste Wert vom Stromverbrauch
@@ -119,23 +123,60 @@ def spoken_period(words: Sequence[str], now: datetime) -> tuple[datetime, dateti
 
 
 def current_power_answer(text: str, entities: Sequence[EntitySnapshot]) -> str | None:
-    """"Wie viel verbraucht die Waschmaschine gerade?" - power in W, from
-    the device's power sensor right now (never energy)."""
+    """Answer a present-tense consumption question from a live power sensor."""
     words = _words(text)
     present = set(words)
-    if not (present & _NOW_WORDS and present & {"verbraucht", "zieht", "braucht"} and present & {"wie", "wieviel", "was"}):
+    if present & _ENERGY_UNITS:
         return None
-    device = {word for word in words if word not in _FILLER and word not in _NOW_WORDS
-              and word not in {"verbraucht", "zieht", "braucht"}}
+    if "verbraucht" in present and present & {"hat", "haben", "habe"}:
+        return None
+    device_phrase = None
+    if present & _NOW_WORDS:
+        if not (present & _LIVE_POWER_VERBS and present & {"wie", "wieviel", "was"}):
+            return None
+        from .nlu.history_frame import period_key
+
+        if period_key(words) is not None:
+            return None
+        device = {word for word in words if word not in _FILLER and word not in _NOW_WORDS
+                  and word not in _LIVE_POWER_VERBS and word not in _LIVE_POWER_POSSESSIVES}
+    else:
+        quantity, _, remainder = " ".join(words).partition(" strom ")
+        target = remainder.split(" ", 2)
+        if (
+            quantity not in {"wie viel", "wieviel"}
+            or len(target) != 3
+            or target[0] not in _LIVE_POWER_VERBS
+            or target[1] not in {"der", "die", "das"} | _LIVE_POWER_POSSESSIVES
+        ):
+            return None
+        device_phrase = target[2]
+        device = set(device_phrase.split())
     if not device or device & _HOUSE_WORDS:
         return None  # the house's own power keeps its established answer
-    named = [entity for entity in entities if _is_power(entity) and device <= _name_words(entity)]
+    power_sensors = (entity for entity in entities if _is_power(entity) and not _is_energy(entity))
+    if device_phrase is None:
+        named = [
+            entity for entity in power_sensors
+            if any(device <= set(_words(name)) for name in (entity.friendly_name, *entity.aliases))
+        ]
+    else:
+        phrase = f" {device_phrase} "
+        named = [
+            entity for entity in power_sensors
+            if any(
+                phrase in (" " + " ".join(_words(name)) + " ")
+                for name in (entity.friendly_name, *entity.aliases)
+            )
+        ]
     if len(named) != 1:
         return None
     entity = named[0]
     try:
         value = float(entity.state)
     except (TypeError, ValueError):
+        return f"{entity.friendly_name} meldet gerade keinen Wert."
+    if not math.isfinite(value):
         return f"{entity.friendly_name} meldet gerade keinen Wert."
     return f"{_subject(_device_label(entity))} verbraucht gerade {format_spoken_number(value)} {spoken_unit(entity.unit or 'W')}."
 

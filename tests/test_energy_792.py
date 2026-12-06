@@ -8,12 +8,13 @@ stays power in W, no recorder -> honest answer.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
 
 import _ha_stub
-from _testhaus import PUSH_OPTIONS, HouseConversation
+from _testhaus import PUSH_OPTIONS, HouseConversation, house_entities
 
 _ha_stub.install()
 
@@ -120,10 +121,105 @@ def test_costs_only_with_a_price(monkeypatch, tmp_path, frozen_now):
 @pytest.mark.parametrize("question", [
     "Wie viel verbraucht die Waschmaschine gerade?", "Wie viel Strom zieht die Waschmaschine gerade?",
     "Wie viel verbraucht die Waschmaschine aktuell?",
+    "Wie viel Strom verbraucht die Waschmaschine?",
+    "wieviel strom zieht die waschmaschine",
+    "Wie viel Strom braucht meine Waschmaschine?",
+    "Wie viel Strom braucht meine Waschmaschine gerade?",
+    "Wie viel Strom zieht unsere Waschmaschine?",
 ])
 def test_now_stays_power(monkeypatch, tmp_path, question):
-    speech = _house(monkeypatch, tmp_path, {}).say(question).speech
-    assert speech == "Die Waschmaschine verbraucht gerade 1840 Watt.", speech
+    turn = _house(monkeypatch, tmp_path, {}).say(question)
+    assert turn.speech == "Die Waschmaschine verbraucht gerade 1840 Watt.", turn.speech
+    assert not turn.calls
+
+
+@pytest.mark.parametrize("question", [
+    "Wie viel Strom verbraucht die Waschmaschine heute?",
+    "Wie viel Strom hat die Waschmaschine verbraucht?",
+    "Wie viel Energie verbraucht die Waschmaschine?",
+    "Wie viel Strom verbraucht die Waschmaschine pro Waschgang?",
+    "Wie viel Strom braucht meine Waschmaschine heute?",
+    "Wie viel Strom braucht meine unbekannte Waschmaschine?",
+    "Wie viel Strom verbraucht die Waschmaschine und schalte das Licht aus?",
+])
+def test_implicit_live_power_requires_an_unqualified_present_question(question):
+    from homeintent.energy_query import current_power_answer
+
+    assert current_power_answer(question, house_entities()) is None
+
+
+@pytest.mark.parametrize("question", [
+    "Wie viele Kilowattstunden verbraucht die Waschmaschine gerade?",
+    "Wie viel kWh verbraucht die Waschmaschine aktuell?",
+    "Wie viel Strom verbraucht die Waschmaschine gerade in kWh?",
+])
+def test_current_power_does_not_answer_explicit_energy_units(question):
+    from homeintent.energy_query import current_power_answer
+
+    assert current_power_answer(question, house_entities()) is None
+
+
+@pytest.mark.parametrize("question", [
+    "Was hat die Waschmaschine gerade verbraucht?",
+    "Wie viel Strom hat meine Waschmaschine gerade verbraucht?",
+    "Wie viel Strom verbraucht die Waschmaschine gerade diese Woche?",
+    "Wie viel Strom verbraucht die Waschmaschine gerade heute?",
+])
+def test_current_power_does_not_answer_energy_over_time(monkeypatch, tmp_path, question):
+    from homeintent.energy_query import current_power_answer
+
+    assert current_power_answer(question, house_entities()) is None
+    turn = _house(monkeypatch, tmp_path, {}).say(question)
+    assert "1840 Watt" not in turn.speech
+    assert not turn.calls
+
+
+def test_implicit_live_power_requires_a_unique_power_sensor():
+    from homeintent.energy_query import current_power_answer
+
+    entities = house_entities()
+    meter = next(entity for entity in entities if entity.entity_id == "sensor.leistung_waschmaschine")
+    question = "Wie viel Strom verbraucht die Waschmaschine?"
+    assert current_power_answer(question, [replace(meter, device_class="energy", unit="kWh")]) is None
+    assert current_power_answer(question, [meter, replace(meter, entity_id="sensor.leistung_waschmaschine_2")]) is None
+
+
+@pytest.mark.parametrize(("aliases", "matches"), [
+    (("Leistung Waschmaschine", "Keller"), False),
+    (("Keller Waschmaschine",), False),
+    (("Leistung Waschmaschine Keller",), True),
+])
+def test_implicit_live_power_matches_contiguous_words_in_one_name(aliases, matches):
+    from homeintent.energy_query import current_power_answer
+
+    meter = next(entity for entity in house_entities() if entity.entity_id == "sensor.leistung_waschmaschine")
+    meter = replace(meter, aliases=aliases)
+    answer = current_power_answer("Wie viel Strom verbraucht die Waschmaschine Keller?", [meter])
+    assert (answer is not None) is matches
+
+
+@pytest.mark.parametrize(("aliases", "matches"), [
+    (("Leistung Waschmaschine", "Keller"), False),
+    (("Waschmaschine Keller",), True),
+])
+def test_explicit_live_power_matches_words_in_one_name(aliases, matches):
+    from homeintent.energy_query import current_power_answer
+
+    meter = next(entity for entity in house_entities() if entity.entity_id == "sensor.leistung_waschmaschine")
+    meter = replace(meter, aliases=aliases)
+    answer = current_power_answer("Wie viel Strom verbraucht die Waschmaschine Keller gerade?", [meter])
+    assert (answer is not None) is matches
+
+
+@pytest.mark.parametrize("state", ["unavailable", "NaN", "Infinity", "-Infinity", "1e999"])
+def test_current_power_reports_invalid_measurement_as_unavailable(state):
+    from homeintent.energy_query import current_power_answer
+
+    meter = next(entity for entity in house_entities() if entity.entity_id == "sensor.leistung_waschmaschine")
+    answer = current_power_answer(
+        "Wie viel Strom verbraucht die Waschmaschine?", [replace(meter, state=state)]
+    )
+    assert answer == f"{meter.friendly_name} meldet gerade keinen Wert."
 
 
 def test_without_recorder_is_honest(monkeypatch, tmp_path, frozen_now):
@@ -176,3 +272,19 @@ def test_statistics_questions_stay_history_statistics(question):
     from homeintent.energy_query import parse_energy_query
 
     assert parse_energy_query(question, datetime(2026, 10, 6, 12)) is None
+
+
+@pytest.mark.parametrize("suffix", ["", " gerade"])
+@pytest.mark.parametrize(("device_class", "unit"), [("energy", "W"), ("power", "kWh")])
+def test_live_power_excludes_sensors_with_energy_metadata(suffix, device_class, unit):
+    from homeintent.energy_query import current_power_answer
+
+    meter = next(entity for entity in house_entities() if entity.entity_id == "sensor.leistung_waschmaschine")
+    conflicting = replace(
+        meter, entity_id="sensor.waschmaschine_conflicting", state="19", device_class=device_class, unit=unit,
+    )
+    question = f"Wie viel Strom verbraucht die Waschmaschine{suffix}?"
+
+    assert current_power_answer(question, [conflicting]) is None
+    for sensors in ([meter, conflicting], [conflicting, meter]):
+        assert current_power_answer(question, sensors) == "Die Waschmaschine verbraucht gerade 1840 Watt."
