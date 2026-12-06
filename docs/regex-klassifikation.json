@@ -4858,14 +4858,28 @@
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/proactive_session.py::_LATER_MINUTES_RE::dea890a211",
+   "id": "custom_components/homeintent/proactive_session.py::_LATER_MINUTES_RE::0a6d374cb4",
    "datei": "custom_components/homeintent/proactive_session.py",
    "bereich": "_LATER_MINUTES_RE",
    "klasse": "SEMANTIC_SENTENCE_PATTERN",
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::7b1213c340",
+   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::145d9b6d43",
+   "datei": "custom_components/homeintent/proactive_session.py",
+   "bereich": "classify_proposal_reply",
+   "klasse": "STRUCTURAL",
+   "quelle": "heuristik"
+  },
+  {
+   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::e7c595c2ef",
+   "datei": "custom_components/homeintent/proactive_session.py",
+   "bereich": "classify_proposal_reply",
+   "klasse": "STRUCTURAL",
+   "quelle": "heuristik"
+  },
+  {
+   "id": "custom_components/homeintent/proactive_session.py::classify_proposal_reply::5d11d8b97a",
    "datei": "custom_components/homeintent/proactive_session.py",
    "bereich": "classify_proposal_reply",
    "klasse": "STRUCTURAL",
@@ -5428,7 +5442,7 @@
  "anzahl": {
   "LEXICAL": 413,
   "MORPHOLOGICAL": 37,
-  "STRUCTURAL": 152,
+  "STRUCTURAL": 154,
   "SEMANTIC_SENTENCE_PATTERN": 171
  }
 }

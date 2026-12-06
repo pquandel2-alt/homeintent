@@ -85,7 +85,7 @@ class SituationStore:
         if not signal.active:
             if current is None or current.state in TERMINAL_SITUATION_STATES:
                 return current, False
-            resolved = replace(current, state=SituationState.RESOLVED, updated_at=now)
+            resolved = replace(current, state=SituationState.RESOLVED, updated_at=now, snooze_until=None)
             self._items[signal.dedupe_key] = resolved
             return resolved, True
         if current is not None and current.state not in TERMINAL_SITUATION_STATES:
@@ -149,7 +149,7 @@ class SituationStore:
         for key, item in tuple(self._items.items()):
             limit = max_age.get(item.kind)
             if limit is not None and item.state not in TERMINAL_SITUATION_STATES and now - item.started_at > limit:
-                self._items[key] = replace(item, state=SituationState.EXPIRED, updated_at=now)
+                self._items[key] = replace(item, state=SituationState.EXPIRED, updated_at=now, snooze_until=None)
                 count += 1
         return count
 
@@ -360,16 +360,18 @@ def _situation_from(raw: object) -> ProactiveSituation | None:
         updated = _aware(value["updated_at"])
         if started is None or updated is None:
             return None
+        state = SituationState(str(value["state"]))
+        snooze_until = _aware(value.get("snooze_until")) if state is SituationState.SNOOZED else None
         return ProactiveSituation(
             str(value["situation_id"]), SituationKind(str(value["kind"])),
             _strings(value.get("subject_ids")), _text(value.get("area_id")),
-            started, updated, SituationState(str(value["state"])),
+            started, updated, state,
             _evidence(value.get("evidence")), _strings(value.get("persons")),
             _strings(value.get("related_goal_ids")),
             PriorityLevel(int(cast(int, value["priority_hint"]))),
             PrivacyLevel(int(cast(int, value["privacy_level"]))),
             str(value["dedupe_key"]),
-            _aware(value.get("snooze_until")),
+            snooze_until,
             _aware(value.get("communicated_at")),
             int(cast(int, value.get("communication_count", 0))),
             _text(value.get("owner_user_id")),

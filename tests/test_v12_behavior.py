@@ -677,6 +677,9 @@ def test_snooze_rechecks_live_state_and_stays_silent_when_resolved(tmp_path):
         assert reply is not None and "20 Minuten" in reply.speech
         await world.ports.advance(timedelta(minutes=10))
         await world.change("cover.garage", "closed")
+        situation = world.engine.situations.get("entry_left_open:cover.garage")
+        assert situation is not None and situation.state is SituationState.RESOLVED
+        assert situation.snooze_until is None
         await world.ports.advance(timedelta(minutes=10))
         assert len(world.ports.delivered) == 1
         assert world.sink.device_calls == []
@@ -684,13 +687,32 @@ def test_snooze_rechecks_live_state_and_stays_silent_when_resolved(tmp_path):
     asyncio.run(scenario())
 
 
-def test_snooze_expiry_with_garage_still_open_asks_again(tmp_path):
+@pytest.mark.parametrize(("answer", "minutes", "spoken_duration"), [
+    ("Später", 30, "30 Minuten"),
+    ("Jetzt nicht, frag mich in einer Viertelstunde erneut.", 15, "15 Minuten"),
+    ("Nein, in 90min bitte.", 90, "1 Stunde und 30 Minuten"),
+    ("In 1000 Minuten.", 720, "12 Stunden"),
+    ("In 13h.", 720, "12 Stunden"),
+])
+def test_snooze_expiry_with_garage_still_open_asks_again(tmp_path, answer, minutes, spoken_duration):
     world = _home_world(tmp_path)
 
     async def scenario():
         await _open_garage(world)
-        await world.engine.async_handle_reply("Später", user_id="philipp", device_id="dev_living", is_admin=True)
-        await world.ports.advance(timedelta(minutes=29))
+        situation_key = "entry_left_open:cover.garage"
+        situation = world.engine.situations.get(situation_key)
+        assert situation is not None
+        for invalid_answer in ("In -2h.", "In %5 Minuten.", "In 5% Minuten."):
+            invalid = await world.engine.async_handle_reply(
+                invalid_answer, user_id="philipp", device_id="dev_living", is_admin=True,
+            )
+            assert invalid is None
+            assert world.engine.situations.get(situation_key) == situation
+        reply = await world.engine.async_handle_reply(
+            answer, user_id="philipp", device_id="dev_living", is_admin=True,
+        )
+        assert reply is not None and spoken_duration in reply.speech
+        await world.ports.advance(timedelta(minutes=minutes - 1))
         assert len(world.ports.delivered) == 1
         await world.ports.advance(timedelta(minutes=1))
         assert len(world.ports.delivered) == 2
