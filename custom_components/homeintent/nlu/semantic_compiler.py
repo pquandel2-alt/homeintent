@@ -389,8 +389,17 @@ def _compile_measurement_query(
         return None
     domain, device_class, label, property_name = spec
     location = resolve_semantic_location(text, entities, world_model)
+    named_floor = (
+        location
+        if canonical == "battery"
+        and location is not None
+        and location[2] is not None
+        and location[0].casefold() in {"oben", "unten"}
+        and _has_unexplained_meaning(analysis, (location[0],))
+        else None
+    )
     named_entity: EntitySnapshot | None = None
-    if location is None:
+    if location is None or named_floor is not None:
         # A property word alone is not an entity mention.  Require at least
         # one residual registry token before name ranking so a conjunction
         # such as "Temperatur und Luftfeuchtigkeit?" cannot turn its second
@@ -410,6 +419,7 @@ def _compile_measurement_query(
                 text,
                 entities,
                 domains=frozenset({domain}),
+                floor_id=named_floor[2] if named_floor is not None else None,
                 ignored_tokens=frozenset(
                     _STOP_WORDS
                     | {
@@ -417,6 +427,7 @@ def _compile_measurement_query(
                         normalize_for_compare(label),
                         normalize_for_compare(property_name),
                     }
+                    | ({normalize_for_compare(named_floor[0])} if named_floor is not None else set())
                 ),
                 index=(world_model.entity_index if world_model is not None else None),
             )
@@ -433,7 +444,12 @@ def _compile_measurement_query(
                 return None
             named_entity = best[0].entity
             if _has_unexplained_meaning(
-                analysis, (named_entity.friendly_name, *named_entity.aliases)
+                analysis,
+                (
+                    named_entity.friendly_name,
+                    *named_entity.aliases,
+                    named_floor[0] if named_floor is not None else "",
+                ),
             ):
                 return None
         area_id = floor_id = None
