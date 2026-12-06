@@ -3409,7 +3409,7 @@
    "quelle": "heuristik"
   },
   {
-   "id": "custom_components/homeintent/nlu/normalize.py::_HESITATION_RE::cac66eefbe",
+   "id": "custom_components/homeintent/nlu/normalize.py::_HESITATION_RE::b0e96b9804",
    "datei": "custom_components/homeintent/nlu/normalize.py",
    "bereich": "_HESITATION_RE",
    "klasse": "STRUCTURAL",

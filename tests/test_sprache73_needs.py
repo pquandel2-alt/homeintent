@@ -153,6 +153,11 @@ def test_needs_are_proposed_by_default(monkeypatch):
     assert house.say("Ja.").targets == {"climate.heizung_buero"}
 
 
+def test_leading_hesitation_keeps_a_real_need_actionable(monkeypatch):
+    turn = HouseConversation(monkeypatch, area="buro").say("Äh, mir ist kalt.")
+    assert turn.targets == {"climate.heizung_buero"}
+
+
 def test_understand_only_never_acts(monkeypatch):
     house = _HouseConversation(monkeypatch, area="buro", options={"implicit_action_level": "understand_only"})
     turn = house.say("Mir ist kalt.")
